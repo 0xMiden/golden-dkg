@@ -34,7 +34,7 @@ test: nextest-prerequisite
 	cargo nextest run -p golden-ehtdh1 --features prototype-bridge
 	cargo nextest run -p golden-halo2curves --features halo2curves-secp256k1
 	cargo nextest run -p golden-bls-jubjub
-	cargo nextest run -p bulletproofs-cycle --no-default-features --features bulletproofs-compat
+	cargo nextest run -p bulletproofs-cycle --no-default-features --features bulletproofs-compat,serde
 	cargo nextest run -p golden-ehtdh1 --features serde,miden-serde
 	cargo nextest run -p bulletproofs-cycle --features ristretto
 	cargo nextest run -p golden-evrf --features serde,miden-serde,halo2curves-secp256k1
@@ -46,7 +46,7 @@ test: nextest-prerequisite
 
 test-fast: nextest-prerequisite
 	cargo nextest run --workspace --features golden-rustcrypto/p256,golden-rustcrypto/k256,golden-ehtdh1/prototype-bridge,golden-evrf/halo2curves-secp256k1,golden-halo2curves/halo2curves-secp256k1,golden-evrf/bls12-381-jubjub
-	cargo nextest run -p bulletproofs-cycle --no-default-features --features bulletproofs-compat
+	cargo nextest run -p bulletproofs-cycle --no-default-features --features bulletproofs-compat,serde
 	cargo test --workspace --doc
 
 lint:

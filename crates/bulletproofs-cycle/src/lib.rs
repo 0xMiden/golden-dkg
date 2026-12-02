@@ -24,19 +24,20 @@
 //! ## Upstream byte parity (Ristretto)
 //!
 //! Behind the `ristretto` feature, the `ristretto_cycle::RistrettoCycle`
-//! impl wires the [`Cycle`] trait to `curve25519-dalek` 4.x. The test suite at
+//! impl adapts `curve25519-dalek` 5.x to the workspace's ff/group 0.13 traits.
+//! The test suite at
 //! `tests/ristretto_parity.rs` pins that our `BulletproofGens` G generators
 //! and our `LinearProof::create` output reproduce `zkcrypto/bulletproofs`
-//! 5.0.0 **bit-for-bit** from identical seeded inputs, and that the serialized
-//! proof verifies through upstream's verifier (and vice versa). The parity
-//! tests are gated on `bulletproofs-compat` because they compare to upstream,
+//! 5.0.0 **bit-for-bit** from identical seeded inputs. The fixed proofs were
+//! generated and verified by upstream, and are verified again by this crate.
+//! The parity tests are gated on `bulletproofs-compat` because they compare to upstream,
 //! which only makes sense when our `PedersenGens::default()` domain separation
 //! matches upstream's.
 //!
 //! Two upstream surfaces are intentionally not at byte parity:
 //!
 //! * `InnerProductProof` — upstream keeps the `inner_product_proof` module
-//!   private, so IPP cannot be driven through the dev-dep. Its algorithm
+//!   private, so no standalone upstream IPP fixtures are available. Its algorithm
 //!   correctness is still covered by the LinearProof round-trip in
 //!   `tests/ristretto_smoke.rs` (LinearProof's L/R rounds share the same
 //!   transcript pattern as IPP).

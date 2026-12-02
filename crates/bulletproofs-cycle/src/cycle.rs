@@ -56,14 +56,9 @@ pub trait Cycle: Clone + Eq + Debug + 'static {
 
     /// Batch-invert a slice in place, returning the product of all inverses.
     ///
-    /// **Precondition: every entry is nonzero.** Unlike
-    /// `curve25519_dalek::scalar::Scalar::batch_invert`, this method returns a
-    /// bare `Scalar` (not `Option<Scalar>`), so a zero input is not signalled.
-    /// If any entry is zero, the Montgomery accumulator collapses to zero and
-    /// every output is silently corrupted to zero, not just the zero entry.
-    /// The returned product is also zero in that case. Callers in this crate
-    /// only feed transcript challenges, which are nonzero with overwhelming
-    /// probability.
+    /// **Precondition: every entry is nonzero.** Implementations may panic or
+    /// return invalid inverses for zero inputs. Callers in this crate feed
+    /// transcript challenges, which are nonzero with overwhelming probability.
     fn scalar_batch_invert(items: &mut [Self::Scalar]) -> Self::Scalar;
 
     /// Compress a projective point to its fixed-width encoding.

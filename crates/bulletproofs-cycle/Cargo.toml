@@ -11,8 +11,8 @@ rust-version.workspace = true
 publish = ["crates-io"]
 
 [dependencies]
-bulletproofs = { workspace = true, optional = true }
 curve25519-dalek = { workspace = true, optional = true }
+ff-14 = { package = "ff", version = "0.14", default-features = false, optional = true }
 ff = { workspace = true }
 group = { workspace = true }
 merlin = { workspace = true }
@@ -22,6 +22,7 @@ serde = { workspace = true, optional = true, features = ["derive", "rc"] }
 sha3 = { workspace = true }
 smallvec = { workspace = true }
 subtle = { workspace = true }
+zeroize = { workspace = true, optional = true }
 thiserror = { workspace = true }
 digest = { version = "0.10", default-features = false }
 
@@ -40,8 +41,8 @@ default = ["cycle-pedersen"]
 cycle-pedersen = []
 parallel = ["p3-maybe-rayon/parallel"]
 serde = ["dep:serde", "curve25519-dalek?/serde"]
-bulletproofs-compat = ["dep:bulletproofs", "ristretto", "curve25519-dalek/digest"]
-ristretto = ["dep:curve25519-dalek", "curve25519-dalek/group", "curve25519-dalek/rand_core", "curve25519-dalek/alloc"]
+bulletproofs-compat = ["ristretto"]
+ristretto = ["dep:curve25519-dalek", "dep:ff-14", "dep:zeroize", "curve25519-dalek/group", "curve25519-dalek/alloc"]
 
 [[test]]
 name = "ristretto_smoke"
