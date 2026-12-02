@@ -5,6 +5,7 @@
 use std::{collections::BTreeMap, fmt};
 
 use golden_core::{DkgConfig, DkgOutput, GoldenHashToGroup};
+use zeroize::{Zeroize, Zeroizing};
 
 use crate::context::{
     derive_context_session_id, Error, PublicKeySet, PublicShare, SecretShare, SetupContext,
@@ -22,6 +23,29 @@ pub struct Ehtdh1Material<G: GoldenHashToGroup> {
     pub secret_share: SecretShare<G>,
     /// Golden setup binding added to `Hdgd` and `Hdcd`.
     pub setup_context: SetupContext,
+}
+
+impl<G: GoldenHashToGroup> Zeroize for Ehtdh1Material<G>
+where
+    G::Scalar: Zeroize,
+{
+    fn zeroize(&mut self) {
+        self.secret_share.zeroize();
+    }
+}
+
+impl<G: GoldenHashToGroup> Ehtdh1Material<G>
+where
+    G::Scalar: Zeroize,
+{
+    /// Make a local unsealing owner that wipes its private copy on drop.
+    ///
+    /// Explicit copies made through the public secret fields remain the
+    /// caller's responsibility. This does not certify compiler temporaries
+    /// or durable storage erasure.
+    pub fn unsealing_share(&self) -> Zeroizing<crate::UnsealingShare<G>> {
+        Zeroizing::new(crate::UnsealingShare::new(self.secret_share.clone()))
+    }
 }
 
 impl<G: GoldenHashToGroup> fmt::Debug for Ehtdh1Material<G> {

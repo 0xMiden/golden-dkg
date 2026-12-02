@@ -769,6 +769,7 @@ dependencies = [
  "golden-evrf",
  "golden-halo2curves",
  "golden-rustcrypto",
+ "golden-vess",
  "hkdf",
  "miden-serde-utils",
  "rand_chacha",

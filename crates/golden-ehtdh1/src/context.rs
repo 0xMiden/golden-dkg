@@ -5,6 +5,7 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
+use zeroize::Zeroize;
 
 use golden_core::{
     GoldenGroup, GoldenScalar, ParticipantIndex, SessionId, TranscriptBuilder, TranscriptRoot,
@@ -30,6 +31,16 @@ pub struct SecretShare<G: GoldenGroup> {
     pub decryption: G::Scalar,
     /// `z_i`, one of `(z_1..z_N)` sharing zero (paper Section 3 Key generation).
     pub context: G::Scalar,
+}
+
+impl<G: GoldenGroup> Zeroize for SecretShare<G>
+where
+    G::Scalar: Zeroize,
+{
+    fn zeroize(&mut self) {
+        self.decryption.zeroize();
+        self.context.zeroize();
+    }
 }
 
 impl<G: GoldenGroup> fmt::Debug for SecretShare<G> {
@@ -93,13 +104,13 @@ pub struct SetupContext {
     pub backend_id: String,
     /// Threshold.
     pub threshold: usize,
-    /// Golden participant registry root.
+    /// Golden registry root, or joint VESS configuration root for resharing.
     pub registry_root: TranscriptRoot,
     /// Participants in canonical order.
     pub participants: Vec<ParticipantIndex>,
-    /// Session id for the `x` sharing.
+    /// DKG session id, or full VESS configuration root for the `x` sharing.
     pub decryption_session_id: SessionId,
-    /// Session id for the zero sharing run.
+    /// Derived session id for the zero sharing run, including VESS transitions.
     pub context_session_id: SessionId,
     /// Completion transcript root from the `x` sharing.
     pub decryption_transcript_root: TranscriptRoot,
