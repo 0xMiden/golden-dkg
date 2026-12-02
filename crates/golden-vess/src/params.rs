@@ -4,6 +4,27 @@
 pub const MAX_RECIPIENTS: usize = 256;
 /// Maximum branch work, measured as `N * recipients * threshold`.
 pub const MAX_BRANCH_WORK: usize = 2_000_000;
+/// Maximum variable-base multiplications for exact predecessor consistency.
+/// The cost is `threshold * (recipients - threshold + 1)`.
+pub const MAX_PREDECESSOR_WORK: usize = 1_024;
+
+pub(crate) fn validate_predecessor_dimensions(
+    threshold: usize,
+    recipients: usize,
+) -> crate::Result<()> {
+    let work = recipients
+        .checked_sub(threshold)
+        .and_then(|remaining| remaining.checked_add(1))
+        .and_then(|checks| threshold.checked_mul(checks));
+    if threshold == 0
+        || recipients > MAX_RECIPIENTS
+        || work.is_none_or(|n| n > MAX_PREDECESSOR_WORK)
+    {
+        return Err(crate::Error::InvalidPredecessor);
+    }
+    Ok(())
+}
+
 /// Fixed-size challenge-subset parameters.
 ///
 /// Soundness is approximately `Q_choose / binomial(N, M)`, in addition to

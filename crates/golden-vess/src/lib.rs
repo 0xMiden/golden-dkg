@@ -11,8 +11,11 @@ pub mod error;
 mod hash;
 mod mre;
 pub mod params;
+pub mod reshare;
 pub mod vess;
 
+#[cfg(test)]
+mod reshare_tests;
 #[cfg(test)]
 mod test_group;
 #[cfg(test)]
@@ -25,6 +28,11 @@ use zeroize::Zeroize;
 
 pub use error::{Error, Result};
 pub use params::VessParams;
+pub use reshare::{
+    aggregate_reshare_public, create_reshare_dealing, select_accepted_dealers,
+    verify_reshare_dealing, AcceptedDealings, CorruptionBounds, OldEpochState, ReshareConfig,
+    ReshareDealing, ReshareOutput, ResharePublicOutput, SharingKind, VerifiedReshareDealing,
+};
 pub use vess::EpochEncryptionKey;
 pub use vess::VessSetup as EpochEncryptionRegistry;
 pub use vess::{decrypt, encrypt, verify, RecipientKey, VerifiedDealing, VessDealing, VessSetup};
