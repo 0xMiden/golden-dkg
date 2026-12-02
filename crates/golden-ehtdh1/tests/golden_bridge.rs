@@ -1,6 +1,10 @@
 //! Golden DKG to EHTDH1 bridge tests.
 
-#![cfg(any(feature = "prototype-bridge", feature = "halo2curves-secp256k1"))]
+#![cfg(any(
+    feature = "prototype-bridge",
+    feature = "halo2curves-secp256k1",
+    feature = "vess-bridge"
+))]
 #![allow(clippy::unwrap_used)]
 
 use std::collections::BTreeMap;
@@ -161,6 +165,277 @@ fn golden_outputs_open_ehtdh1_payload() {
         .unwrap();
 
     assert_eq!(opened, b"vault payload");
+}
+
+#[cfg(feature = "vess-bridge")]
+#[test]
+fn vess_resharing_opens_old_records_with_a_larger_committee() {
+    use golden_ehtdh1::{derive_vess_context_transition_id, material_from_vess_outputs};
+    use golden_vess::{
+        create_reshare_dealing, select_accepted_dealers, CorruptionBounds, OldEpochState,
+        RecipientKey, ReshareConfig, SharingKind, VessParams, VessSetup,
+    };
+    use zeroize::{Zeroize, Zeroizing};
+
+    let mut rng = ChaCha20Rng::from_seed([137; 32]);
+    let old_key_config = config(SessionId([151; 32]));
+    let old_zero_config = config(derive_context_session_id(old_key_config.session_id));
+    let old_keys = outputs(&old_key_config, &mut rng, |i| {
+        scalar(20 + u64::from(i.get()))
+    });
+    let old_zeros = outputs(&old_zero_config, &mut rng, |_| P256Scalar::zero());
+    let mut old = BTreeMap::new();
+    for i in participants() {
+        let material = material_from_dkg_outputs(
+            &old_key_config,
+            &old_keys[&i],
+            &old_zero_config,
+            &old_zeros[&i],
+            [1; 32],
+        )
+        .unwrap();
+        old.insert(i, Zeroizing::new(material));
+    }
+    let message = old[&idx(1)]
+        .sealing_key
+        .seal_bytes_with_associated_data(&mut rng, b"record sealed before resharing", b"record-id")
+        .unwrap();
+
+    let new_indices = [2, 3, 5, 6, 7].map(idx);
+    let bounds = CorruptionBounds { old: 1, new: 2 };
+    let mut transition = [153; 32];
+    let mut runs = Vec::new();
+    for (kind, old_config, old_outputs) in [
+        (SharingKind::Key, &old_key_config, &old_keys),
+        (SharingKind::Zero, &old_zero_config, &old_zeros),
+    ] {
+        let keys: BTreeMap<_, _> = new_indices
+            .into_iter()
+            .map(|i| (i, RecipientKey::<G>::generate(&mut rng).unwrap()))
+            .collect();
+        let setup = VessSetup::new(
+            VessParams::Compact,
+            3,
+            keys.iter().map(|(&i, k)| (i, k.public_key())),
+        )
+        .unwrap();
+        let predecessor =
+            OldEpochState::from_dkg_output(old_config, &old_outputs[&idx(1)], kind).unwrap();
+        let config =
+            ReshareConfig::new(transition, [1; 32], [2; 32], predecessor, setup, bounds).unwrap();
+        transition = derive_vess_context_transition_id(&config);
+        // The second old member is silent in both finalized boards.
+        let board: Vec<_> = [idx(1), idx(3)]
+            .into_iter()
+            .map(|i| {
+                create_reshare_dealing(i, &old_outputs[&i].secret_share, &config, &mut rng).unwrap()
+            })
+            .collect();
+        let accepted = select_accepted_dealers(&config, &board).unwrap();
+        let outputs: BTreeMap<_, _> = keys
+            .into_iter()
+            .map(|(i, key)| (i, key.complete_reshare(&accepted, i).unwrap()))
+            .collect();
+        runs.push((config, outputs));
+    }
+    let (zero_config, zero_outputs) = runs.pop().unwrap();
+    let (key_config, key_outputs) = runs.pop().unwrap();
+    let mut new = BTreeMap::new();
+    for i in new_indices {
+        let material = material_from_vess_outputs(
+            &key_config,
+            &key_outputs[&i],
+            &zero_config,
+            &zero_outputs[&i],
+        )
+        .unwrap();
+        new.insert(i, material);
+    }
+    let first = &new[&idx(2)];
+    let context = &first.setup_context;
+    assert_eq!(
+        golden_ehtdh1::wire::to_wire_bytes(&old[&idx(1)].sealing_key),
+        golden_ehtdh1::wire::to_wire_bytes(&first.sealing_key)
+    );
+    assert_eq!((context.threshold, context.epoch), (3, [2; 32]));
+    assert_eq!(context.decryption_session_id, SessionId(key_config.root()));
+    assert_eq!(
+        context.context_session_id,
+        derive_context_session_id(context.decryption_session_id)
+    );
+    assert_ne!(context.root(), old[&idx(1)].setup_context.root());
+    assert!(new
+        .values()
+        .all(|material| material.setup_context.root() == context.root()));
+
+    let shares: Vec<_> = new
+        .values()
+        .map(|material| {
+            material
+                .unsealing_share()
+                .decrypt_share(&mut rng, &material.setup_context, &message, b"read-context")
+                .unwrap()
+        })
+        .collect();
+    let combiner = Combiner::new(first.public_key_set.clone(), context.clone()).unwrap();
+    for quorum in shares.windows(3) {
+        assert_eq!(
+            combiner
+                .combine_exact(&message, b"read-context", quorum)
+                .unwrap(),
+            b"record sealed before resharing"
+        );
+    }
+    let old_member = &old[&idx(2)];
+    let old_share = old_member
+        .unsealing_share()
+        .decrypt_share(
+            &mut rng,
+            &old_member.setup_context,
+            &message,
+            b"read-context",
+        )
+        .unwrap();
+    let mixed = [old_share, shares[1].clone(), shares[2].clone()];
+    assert!(combiner
+        .combine_exact(&message, b"read-context", &mixed)
+        .is_err());
+    assert!(combiner
+        .combine_exact(&message, b"another-context", &shares[..3])
+        .is_err());
+
+    let key = &key_outputs[&idx(2)];
+    let zero = &zero_outputs[&idx(2)];
+    let assert_error = |kc: &ReshareConfig<G>, ko, zc: &ReshareConfig<G>, zo, expected| {
+        assert!(matches!(material_from_vess_outputs(kc,ko,zc,zo),
+            Err(Error::InvalidBridge(reason)) if reason == expected));
+    };
+    assert_error(
+        &key_config,
+        key,
+        &zero_config,
+        &zero_outputs[&idx(3)],
+        "VESS local participant mismatch",
+    );
+    assert_error(
+        &zero_config,
+        zero,
+        &key_config,
+        key,
+        "VESS sharing role mismatch",
+    );
+    let variant = |config: &ReshareConfig<G>, transition, epoch| {
+        ReshareConfig::new(
+            transition,
+            config.old_epoch(),
+            epoch,
+            config.predecessor().clone(),
+            config.recipients().clone(),
+            config.corruption_bounds(),
+        )
+        .unwrap()
+    };
+    let sibling = variant(&key_config, [154; 32], [2; 32]);
+    let sibling_zero = variant(
+        &zero_config,
+        derive_vess_context_transition_id(&sibling),
+        [2; 32],
+    );
+    let wrong_zero = variant(&zero_config, [155; 32], [2; 32]);
+    let wrong_epoch = variant(&zero_config, zero_config.transition_id(), [3; 32]);
+    for (kc, zc, error) in [
+        (&sibling, &zero_config, "VESS context transition mismatch"),
+        (&key_config, &wrong_zero, "VESS context transition mismatch"),
+        (&sibling, &sibling_zero, "VESS output mismatch"),
+        (&key_config, &wrong_epoch, "VESS epoch mismatch"),
+    ] {
+        assert_error(kc, key, zc, zero, error);
+    }
+
+    let old = zero_config.predecessor();
+    let recipients = zero_config.recipients();
+    let old_faults = CorruptionBounds { old: 0, ..bounds };
+    let new_faults = CorruptionBounds { new: 1, ..bounds };
+    let reused = "VESS encryption key reused across runs";
+    for (old_t, old_n, new_t, new_n, faults, reuse, error) in [
+        (1, 3, 3, 5, old_faults, 0, "VESS threshold mismatch"),
+        (2, 3, 2, 5, new_faults, 0, "VESS threshold mismatch"),
+        (2, 2, 3, 5, old_faults, 0, "VESS participant set mismatch"),
+        (2, 3, 3, 4, new_faults, 0, "VESS participant set mismatch"),
+        (2, 3, 3, 5, old_faults, 0, "VESS corruption bounds mismatch"),
+        (2, 3, 3, 5, bounds, 1, reused),
+        (2, 3, 3, 5, bounds, 2, reused),
+    ] {
+        let shares = old
+            .public_shares()
+            .iter()
+            .take(old_n)
+            .map(|(&i, point)| (i, if old_t == 1 { G::identity() } else { *point }))
+            .collect();
+        let registry = if reuse == 0 {
+            recipients
+        } else {
+            key_config.recipients()
+        };
+        let mut keys: Vec<_> = registry
+            .recipients()
+            .values()
+            .copied()
+            .take(new_n)
+            .collect();
+        if reuse == 2 {
+            keys.rotate_left(1);
+        }
+        let predecessor = OldEpochState::<G>::new(
+            old_t,
+            G::identity(),
+            shares,
+            old.completion_root(),
+            SharingKind::Zero,
+        )
+        .unwrap();
+        let setup = VessSetup::new(
+            VessParams::Compact,
+            new_t,
+            new_indices.into_iter().zip(keys),
+        )
+        .unwrap();
+        let config = ReshareConfig::new(
+            zero_config.transition_id(),
+            zero_config.old_epoch(),
+            zero_config.new_epoch(),
+            predecessor,
+            setup,
+            faults,
+        )
+        .unwrap();
+        assert_error(&key_config, key, &config, zero, error);
+    }
+
+    let mut incomplete_dkg = old_keys[&idx(1)].clone();
+    incomplete_dkg.secret_share.zeroize();
+    incomplete_dkg.public_key_shares.remove(&idx(3));
+    assert!(matches!(
+        OldEpochState::from_dkg_output(&old_key_config, &incomplete_dkg, SharingKind::Key),
+        Err(golden_vess::Error::InvalidPredecessor)
+    ));
+
+    let mut local = first.unsealing_share();
+    local.zeroize();
+    let erased = local
+        .decrypt_share(&mut rng, context, &message, b"read-context")
+        .unwrap();
+    assert!(combiner
+        .combine_exact(
+            &message,
+            b"read-context",
+            &[erased, shares[1].clone(), shares[2].clone()]
+        )
+        .is_err());
+    let mut material = material_from_vess_outputs(&key_config, key, &zero_config, zero).unwrap();
+    material.zeroize();
+    assert!(bool::from(material.secret_share.decryption.is_zero()));
+    assert!(bool::from(material.secret_share.context.is_zero()));
 }
 
 #[test]

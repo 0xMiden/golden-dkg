@@ -1,0 +1,43 @@
+[package]
+name = "golden-vess"
+version = "0.5.0"
+description = "Simple VESS and committee resharing for Golden"
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+readme = "README.md"
+repository.workspace = true
+rust-version.workspace = true
+publish = ["crates-io"]
+# The library loads the private unit tests from tests/mod.rs.
+autotests = false
+
+[dependencies]
+golden-core = { workspace = true }
+miden-serde-utils = { workspace = true, optional = true }
+p3-maybe-rayon = { workspace = true, optional = true }
+rand_core = { workspace = true }
+serde = { workspace = true, optional = true }
+sha2 = { workspace = true }
+subtle = { workspace = true }
+thiserror = { workspace = true }
+zeroize = { workspace = true }
+
+[dev-dependencies]
+hex = { workspace = true }
+proptest = { workspace = true }
+serde_test = { workspace = true }
+golden-bls-jubjub = { workspace = true }
+golden-halo2curves = { workspace = true, features = ["halo2curves-secp256k1"] }
+golden-rustcrypto = { workspace = true, features = ["p256", "k256"] }
+rand_chacha = { workspace = true }
+postcard = { workspace = true }
+
+[features]
+default = []
+parallel = ["dep:p3-maybe-rayon", "p3-maybe-rayon/parallel"]
+serde = ["dep:serde", "golden-core/serde"]
+miden-serde = ["dep:miden-serde-utils", "golden-core/miden-serde"]
+
+[lints]
+workspace = true

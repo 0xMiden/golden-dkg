@@ -138,6 +138,9 @@ impl GoldenScalar for P256Scalar {
 #[derive(Clone, Copy, Default)]
 pub struct P256Element(pub ProjectivePoint);
 
+// Default overwrites every projective coordinate with the public identity.
+impl zeroize::DefaultIsZeroes for P256Element {}
+
 impl fmt::Debug for P256Element {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_tuple("P256Element")

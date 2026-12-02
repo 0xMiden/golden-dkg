@@ -8,7 +8,7 @@
 use std::collections::BTreeMap;
 
 #[cfg(feature = "serde")]
-use core::marker::PhantomData;
+use golden_core::wire::{deserialize_wire, serialize_wire};
 use golden_core::{
     wire::{self, WireReader},
     Error as CoreError, GoldenGroup, GoldenHashToGroup, ParticipantIndex, SessionId,
@@ -19,7 +19,7 @@ use miden_serde_utils::{
     ByteReader, ByteWriter, Deserializable, DeserializationError, Serializable,
 };
 #[cfg(feature = "serde")]
-use serde::{de, Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::{
     derive_context_session_id, Ciphertext, DecryptionShare, Error, PublicKeySet, PublicShare,
@@ -568,55 +568,6 @@ impl_serde_group_wire!(SealingKey, GoldenHashToGroup);
 impl_serde_group_wire!(Ciphertext, GoldenHashToGroup);
 #[cfg(feature = "serde")]
 impl_serde_group_wire!(DecryptionShare, GoldenHashToGroup);
-
-#[cfg(feature = "serde")]
-fn serialize_wire<T, S>(value: &T, serializer: S) -> core::result::Result<S::Ok, S::Error>
-where
-    T: WireMessage,
-    S: Serializer,
-{
-    serializer.serialize_bytes(&wire::to_wire_bytes(value))
-}
-
-#[cfg(feature = "serde")]
-fn deserialize_wire<'de, T, D>(deserializer: D) -> core::result::Result<T, D::Error>
-where
-    T: WireMessage,
-    D: Deserializer<'de>,
-{
-    deserializer.deserialize_bytes(WireBytesVisitor::<T>(PhantomData))
-}
-
-#[cfg(feature = "serde")]
-struct WireBytesVisitor<T>(PhantomData<T>);
-
-#[cfg(feature = "serde")]
-impl<'de, T: WireMessage> de::Visitor<'de> for WireBytesVisitor<T> {
-    type Value = T;
-
-    fn expecting(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        formatter.write_str("canonical Golden EHTDH1 wire bytes")
-    }
-
-    fn visit_bytes<E: de::Error>(self, bytes: &[u8]) -> core::result::Result<Self::Value, E> {
-        wire::from_wire_bytes(bytes).map_err(|error| E::custom(error.to_string()))
-    }
-
-    fn visit_byte_buf<E: de::Error>(self, bytes: Vec<u8>) -> core::result::Result<Self::Value, E> {
-        wire::from_wire_bytes(&bytes).map_err(|error| E::custom(error.to_string()))
-    }
-
-    fn visit_seq<A: de::SeqAccess<'de>>(
-        self,
-        mut sequence: A,
-    ) -> core::result::Result<Self::Value, A::Error> {
-        let mut bytes = Vec::with_capacity(sequence.size_hint().unwrap_or(0));
-        while let Some(byte) = sequence.next_element()? {
-            bytes.push(byte);
-        }
-        wire::from_wire_bytes(&bytes).map_err(|error| de::Error::custom(error.to_string()))
-    }
-}
 
 #[cfg(test)]
 mod tests {
