@@ -42,5 +42,9 @@ serde = ["dep:serde", "golden-core/serde"]
 name = "threshold_records"
 required-features = ["prototype-bridge"]
 
+[[example]]
+name = "vess_resharing"
+required-features = ["vess-bridge"]
+
 [lints]
 workspace = true

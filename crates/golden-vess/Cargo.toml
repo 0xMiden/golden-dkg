@@ -5,6 +5,7 @@ description = "Simple VESS and committee resharing for Golden"
 edition.workspace = true
 homepage.workspace = true
 license.workspace = true
+readme = "README.md"
 repository.workspace = true
 rust-version.workspace = true
 publish = ["crates-io"]

@@ -79,14 +79,17 @@ jobs:
             --all-targets
       - name: Compile EHTDH1 threshold record example
         run: cargo check -p golden-ehtdh1 --example threshold_records --features prototype-bridge
+      - name: Compile VESS resharing example
+        run: cargo check -p golden-ehtdh1 --example vess_resharing --features vess-bridge
       - name: Check browser recovery crates
         run: |
           cargo check \
             --target wasm32-unknown-unknown \
             -p golden-core \
             -p golden-ehtdh1 \
+            -p golden-vess \
             -p golden-halo2curves \
-            --features golden-halo2curves/halo2curves-secp256k1
+            --features golden-ehtdh1/vess-bridge,golden-halo2curves/halo2curves-secp256k1
       - name: golden-core dependency boundary
         run: |
           cargo tree -p golden-core > /tmp/golden-core-tree.txt
@@ -125,6 +128,10 @@ jobs:
         run: cargo nextest run -p golden-core
       - name: Test golden-core wire serialization adapters
         run: cargo nextest run -p golden-core --features serde,miden-serde
+      - name: Test VESS and wire adapters (serial)
+        run: cargo nextest run -p golden-vess --features serde,miden-serde --test-threads 4
+      - name: Test VESS and wire adapters (parallel)
+        run: RAYON_NUM_THREADS=4 cargo nextest run -p golden-vess --features parallel,serde,miden-serde --test-threads 4
       - name: Test P-256 backend
         run: cargo nextest run -p golden-rustcrypto --features p256
       - name: Test K-256 backend
@@ -133,6 +140,10 @@ jobs:
         run: cargo nextest run -p golden-evrf --features golden-rustcrypto/p256
       - name: Test EHTDH1 prototype bridge
         run: cargo nextest run -p golden-ehtdh1 --features prototype-bridge
+      - name: Test EHTDH1 VESS bridge
+        run: cargo nextest run -p golden-ehtdh1 --features vess-bridge
+      - name: Run VESS resharing example
+        run: cargo run -p golden-ehtdh1 --example vess_resharing --features vess-bridge
       - name: Test Secp/Secq R1CS cycle
         run: cargo nextest run -p golden-halo2curves --features halo2curves-secp256k1
       - name: Test BLS12-381/Jubjub R1CS cycle
@@ -229,6 +240,8 @@ jobs:
         run: cargo doc --no-deps --workspace --exclude bulletproofs-cycle
       - name: Build documentation (golden-rustcrypto p256+k256)
         run: cargo doc --no-deps -p golden-rustcrypto --features p256,k256
+      - name: Build documentation (EHTDH1 VESS bridge)
+        run: cargo doc --no-deps -p golden-ehtdh1 --features vess-bridge
       - name: Build documentation (golden-evrf halo2curves backend)
         run: cargo doc --no-deps -p golden-evrf --features halo2curves-secp256k1
       - name: Build documentation (golden-evrf BLS12-381/Jubjub backend)

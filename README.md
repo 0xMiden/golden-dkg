@@ -4,20 +4,22 @@
 
 Rust workspace for distributed key generation, verifiable randomness, and
 context bound threshold encryption over a generic group abstraction. The
-current tree implements Golden DKG, EHTDH1, Secp256k1/Secq256k1 and
+current tree implements Golden DKG, EHTDH1, Simple VESS resharing, Secp256k1/Secq256k1 and
 BLS12-381/Jubjub eVRF backends, and the Bulletproofs R1CS layer used by
 both backends.
 
-The two protocol implementations follow these papers.
+The protocols follow these papers.
 
 * **Golden DKG.** Benedikt Bünz, Kevin Choi, and Chelsea Komlo,
-  “[Golden: Lightweight Non-Interactive Distributed Key Generation](https://eprint.iacr.org/2025/1924),”
+  [Golden: Lightweight Non-Interactive Distributed Key Generation](https://eprint.iacr.org/2025/1924),
   Cryptology ePrint Archive, Paper 2025/1924, 2025.
 * **EHTDH1.** Dan Boneh, Benedikt Bünz, Kartik Nayak, Lior Rotem, and Victor
-  Shoup, “[Context-Dependent Threshold Decryption and its Applications](https://eprint.iacr.org/2025/279),”
+  Shoup, [Context-Dependent Threshold Decryption and its Applications](https://eprint.iacr.org/2025/279),
   Cryptology ePrint Archive, Paper 2025/279, 2025.
+* Victor Shoup, [Simple VESS](https://eprint.iacr.org/2025/1175),
+  Cryptology ePrint Archive, Paper 2025/1175, June 20, 2025.
 
-The workspace has seven crates. All crates are published together and require
+Workspace crates share a release version and require
 Rust 1.93 or later.
 
 | Crate | Purpose |
@@ -26,9 +28,18 @@ Rust 1.93 or later.
 | `golden-evrf` | Secp256k1/Secq256k1 and BLS12-381/Jubjub R1CS backends for the full Golden eVRF relation. It also contains a share-opening prototype used by plumbing tests. |
 | `golden-rustcrypto` | RustCrypto P-256 and secp256k1 `GoldenGroup` adapters used by the prototype backend and tests. |
 | `golden-ehtdh1` | Context-bound threshold encryption over Golden DKG output. Each decryption share is bound to its setup, ciphertext, and caller context. |
+| `golden-vess` | Simple VESS share encryption and committee resharing that preserves the public key. |
 | `bulletproofs-cycle` | A minimal fork of `zkcrypto/bulletproofs` 5.0.1 whose R1CS prover and verifier operate through a generic `Cycle` trait. The `bulletproofs-compat` feature provides byte-parity testing against the upstream crate. |
 | `golden-halo2curves` | Secp256k1/Secq256k1 `Cycle` implementations and the Secp256k1 `GoldenGroup` adapter. |
 | `golden-bls-jubjub` | BLS12-381 G1 and Jubjub `Cycle` implementations and the Jubjub `GoldenGroup` adapter. |
+
+## Key resharing
+
+The [VESS crate](crates/golden-vess/README.md) changes committee membership and
+thresholds while preserving the public key. The EHTDH1 bridge reshares both
+the key and zero shares so new members can decrypt old records.
+
+Run `make example-vess` for a 2-of-3 committee change that opens an old record.
 
 ## Performance
 
@@ -79,10 +90,10 @@ the paper while the hardware and circuit implementation remain different.
 ### Table 4 (eVRF performance on Secp256k1/Secq256k1)
 
 `n_e` is the number of receiver statements covered by one batched proof.
-“Prover” times the Bulletproofs R1CS prover only.  “Verifier” times a
-single `evrf_batched_verify`.  “Batch verification” times `verify_dealings`
+"Prover" times the Bulletproofs R1CS prover only.  "Verifier" times a
+single `evrf_batched_verify`.  "Batch verification" times `verify_dealings`
 across `n_e` independent dealer messages (the receiver's Round 1 work).
-`|π|` is the wire size of one batched proof. “n_e proofs” is the
+`|π|` is the wire size of one batched proof. "n_e proofs" is the
 concatenated size of `n_e` independent proofs.
 
 | n_e | Prover     | Verifier  | Batch verification | \|π\| (single) | n_e proofs (concat) |
@@ -102,8 +113,8 @@ without building a proof, and checked byte-for-byte against a real proof in
 
 ### Table 5 (DKG performance on Secp256k1/Secq256k1, n-of-n)
 
-“Round 0” is `create_dealing` for one dealer (includes the batched eVRF
-proof over `n − 1` receivers).  “Round 1” is `complete` for one receiver
+"Round 0" is `create_dealing` for one dealer (includes the batched eVRF
+proof over `n − 1` receivers).  "Round 1" is `complete` for one receiver
 (verify `n` dealings and aggregate the share).  Per-participant runtime is
 Round 0 + Round 1.  Communication is the per-participant bandwidth
 (`n` broadcast messages, one per dealer).
@@ -118,10 +129,10 @@ Round 0 + Round 1.  Communication is the per-participant bandwidth
 ## Useful checks
 
 ```bash
-cargo fmt --all --check
-cargo clippy --all --benches --tests --examples --all-features --exclude bulletproofs-cycle -- -D warnings
-cargo nextest run --workspace --features golden-rustcrypto/p256,golden-rustcrypto/k256,golden-ehtdh1/prototype-bridge,golden-evrf/halo2curves-secp256k1,golden-halo2curves/halo2curves-secp256k1,golden-evrf/bls12-381-jubjub
-cargo test --workspace --doc
+make check
+make test-fast
+make lint
+make check-features
 ```
 
 ## Licensing
