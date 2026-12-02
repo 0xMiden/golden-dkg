@@ -138,7 +138,7 @@ jobs:
       - name: Test BLS12-381/Jubjub R1CS cycle
         run: cargo nextest run -p golden-bls-jubjub
       - name: Test bulletproofs-compat (upstream domain separation)
-        run: cargo nextest run -p bulletproofs-cycle --no-default-features --features bulletproofs-compat
+        run: cargo nextest run -p bulletproofs-cycle --no-default-features --features bulletproofs-compat,serde
       - name: Test EHTDH1 wire serialization adapters
         run: cargo nextest run -p golden-ehtdh1 --features serde,miden-serde
       - name: Doctests

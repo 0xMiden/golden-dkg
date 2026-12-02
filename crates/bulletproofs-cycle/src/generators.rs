@@ -52,17 +52,18 @@ impl<C: Cycle> Default for PedersenGens<C> {
 #[cfg(all(feature = "bulletproofs-compat", feature = "ristretto"))]
 impl Default for PedersenGens<crate::ristretto_cycle::RistrettoCycle> {
     fn default() -> Self {
+        use crate::ristretto_cycle::Point;
         use curve25519_dalek::constants::{
             RISTRETTO_BASEPOINT_COMPRESSED, RISTRETTO_BASEPOINT_POINT,
         };
         use curve25519_dalek::ristretto::RistrettoPoint;
-        use sha3::Sha3_512;
+        use sha3::{Digest, Sha3_512};
 
         // Match upstream zkcrypto/bulletproofs: B is the canonical basepoint,
         // B_blinding is hash_from_bytes::<Sha3_512> on its compressed encoding.
-        let B = RISTRETTO_BASEPOINT_POINT;
-        let B_blinding =
-            RistrettoPoint::hash_from_bytes::<Sha3_512>(RISTRETTO_BASEPOINT_COMPRESSED.as_bytes());
+        let B = Point(RISTRETTO_BASEPOINT_POINT);
+        let uniform: [u8; 64] = Sha3_512::digest(RISTRETTO_BASEPOINT_COMPRESSED.as_bytes()).into();
+        let B_blinding = Point(RistrettoPoint::from_uniform_bytes(&uniform));
         PedersenGens { B, B_blinding }
     }
 }
