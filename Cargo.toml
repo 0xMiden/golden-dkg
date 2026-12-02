@@ -7,6 +7,7 @@ members = [
     "crates/golden-evrf",
     "crates/golden-halo2curves",
     "crates/golden-rustcrypto",
+    "crates/golden-vess",
 ]
 resolver = "2"
 
@@ -37,6 +38,7 @@ golden-core = { path = "crates/golden-core", version = "0.5.0" }
 golden-evrf = { path = "crates/golden-evrf", version = "0.5.0" }
 golden-halo2curves = { path = "crates/golden-halo2curves", version = "0.5.0" }
 golden-rustcrypto = { path = "crates/golden-rustcrypto", version = "0.5.0" }
+golden-vess = { path = "crates/golden-vess", version = "0.5.0" }
 halo2curves = { version = "0.10", default-features = false }
 hex = "0.4"
 hkdf = "0.13"
@@ -45,6 +47,7 @@ k256 = { version = "0.14", default-features = false }
 merlin = { version = "3", default-features = false }
 miden-serde-utils = { version = "0.28", default-features = false }
 p3-maybe-rayon = { version = "0.6.2", default-features = false }
+proptest = { version = "1", default-features = false, features = ["std"] }
 postcard = { version = "1", default-features = false, features = ["alloc"] }
 rand_chacha = "0.3"
 rand_core = "0.6"
