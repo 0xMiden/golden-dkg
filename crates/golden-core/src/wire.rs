@@ -72,6 +72,15 @@ pub trait WireDecode: Sized {
 
 /// A standalone wire value with a stable tag.
 pub trait WireMessage: WireEncode + WireDecode {
+    /// Magic prefix for this protocol's standalone envelope.
+    const MAGIC: &'static [u8] = MAGIC;
+
+    /// Maximum encoded length accepted by decoders and adapters.
+    const MAX_WIRE_BYTES: usize = usize::MAX;
+
+    /// Backend context, omitted when empty.
+    const BACKEND_ID: &'static str = "";
+
     /// Standalone type tag.
     const TAG: u8;
 
@@ -81,18 +90,25 @@ pub trait WireMessage: WireEncode + WireDecode {
     /// Write codec context after the top-level tag.
     fn write_wire_context(out: &mut Vec<u8>) {
         write_context_field(out, Self::CODEC_ID.as_bytes());
+        if !Self::BACKEND_ID.is_empty() {
+            write_context_field(out, Self::BACKEND_ID.as_bytes());
+        }
     }
 
     /// Read and validate codec context after the top-level tag.
     fn read_wire_context(reader: &mut WireReader<'_>) -> Result<()> {
-        expect_context_field(reader, Self::CODEC_ID.as_bytes())
+        expect_context_field(reader, Self::CODEC_ID.as_bytes())?;
+        if !Self::BACKEND_ID.is_empty() {
+            expect_context_field(reader, Self::BACKEND_ID.as_bytes())?;
+        }
+        Ok(())
     }
 }
 
 /// Return a standalone canonical wire value.
 pub fn to_wire_bytes<T: WireMessage>(value: &T) -> Vec<u8> {
-    let mut out = Vec::with_capacity(MAGIC.len() + 1 + value.wire_size_hint());
-    out.extend_from_slice(MAGIC);
+    let mut out = Vec::with_capacity(T::MAGIC.len() + 1 + value.wire_size_hint());
+    out.extend_from_slice(T::MAGIC);
     out.push(T::TAG);
     T::write_wire_context(&mut out);
     value.write_wire(&mut out);
@@ -101,8 +117,13 @@ pub fn to_wire_bytes<T: WireMessage>(value: &T) -> Vec<u8> {
 
 /// Decode a standalone canonical wire value and reject trailing bytes.
 pub fn from_wire_bytes<T: WireMessage>(bytes: &[u8]) -> Result<T> {
+    if bytes.len() > T::MAX_WIRE_BYTES {
+        return Err(Error::InvalidEncoding);
+    }
     let mut reader = WireReader::new(bytes);
-    reader.expect_magic()?;
+    if reader.read_exact(T::MAGIC.len())? != T::MAGIC {
+        return Err(Error::InvalidEncoding);
+    }
     let tag = reader.read_u8()?;
     if tag != T::TAG {
         return Err(Error::InvalidEncoding);
@@ -792,6 +813,11 @@ where
     R: ByteReader,
 {
     let len = source.read_usize()?;
+    if len > T::MAX_WIRE_BYTES {
+        return Err(DeserializationError::InvalidValue(
+            "wire payload exceeds byte limit".into(),
+        ));
+    }
     if len > source.max_alloc(1) {
         return Err(DeserializationError::InvalidValue(format!(
             "wire payload length {len} exceeds reader allocation budget"
@@ -979,7 +1005,8 @@ where
 }
 
 #[cfg(feature = "serde")]
-fn serialize_wire<T, S>(value: &T, serializer: S) -> core::result::Result<S::Ok, S::Error>
+/// Serialize a canonical standalone wire value as bytes.
+pub fn serialize_wire<T, S>(value: &T, serializer: S) -> core::result::Result<S::Ok, S::Error>
 where
     T: WireMessage,
     S: Serializer,
@@ -988,7 +1015,8 @@ where
 }
 
 #[cfg(feature = "serde")]
-fn deserialize_wire<'de, T, D>(deserializer: D) -> core::result::Result<T, D::Error>
+/// Deserialize canonical bytes with the message's allocation limit.
+pub fn deserialize_wire<'de, T, D>(deserializer: D) -> core::result::Result<T, D::Error>
 where
     T: WireMessage,
     D: Deserializer<'de>,
@@ -1007,7 +1035,7 @@ where
     type Value = T;
 
     fn expecting(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        formatter.write_str("canonical Golden DKG wire bytes")
+        formatter.write_str("canonical Golden wire bytes")
     }
 
     fn visit_bytes<E: de::Error>(self, value: &[u8]) -> core::result::Result<Self::Value, E> {
@@ -1022,8 +1050,14 @@ where
     where
         A: de::SeqAccess<'de>,
     {
-        let mut bytes = Vec::with_capacity(seq.size_hint().unwrap_or(0));
+        if seq.size_hint().is_some_and(|n| n > T::MAX_WIRE_BYTES) {
+            return Err(de::Error::custom("wire payload exceeds byte limit"));
+        }
+        let mut bytes = Vec::with_capacity(seq.size_hint().unwrap_or(0).min(4096));
         while let Some(byte) = seq.next_element()? {
+            if bytes.len() == T::MAX_WIRE_BYTES {
+                return Err(de::Error::custom("wire payload exceeds byte limit"));
+            }
             bytes.push(byte);
         }
         from_wire_bytes(&bytes).map_err(|err| de::Error::custom(err.to_string()))
@@ -1063,11 +1097,32 @@ pub fn write_scalar<G: GoldenGroup>(out: &mut Vec<u8>, scalar: &G::Scalar) {
 
 /// Read a scalar using its canonical Golden representation.
 pub fn read_scalar<G: GoldenGroup>(reader: &mut WireReader<'_>) -> Result<G::Scalar> {
-    let repr = <G::Scalar as GoldenScalar>::Repr::try_from(
-        reader.read_exact(G::Scalar::REPR_BYTES)?.to_vec(),
-    )
-    .map_err(|_| Error::InvalidEncoding)?;
-    G::Scalar::from_repr(&repr)
+    let bytes = reader.read_exact(G::Scalar::REPR_BYTES)?;
+    let repr = <G::Scalar as GoldenScalar>::Repr::try_from(bytes.to_vec())
+        .map_err(|_| Error::InvalidEncoding)?;
+    canonical_scalar::<G>(bytes, repr)
+}
+
+/// Read a canonical scalar without allocating a byte vector.
+pub fn read_scalar_from_slice<G: GoldenGroup>(reader: &mut WireReader<'_>) -> Result<G::Scalar>
+where
+    <G::Scalar as GoldenScalar>::Repr: for<'a> TryFrom<&'a [u8]>,
+{
+    let bytes = reader.read_exact(G::Scalar::REPR_BYTES)?;
+    let repr =
+        <G::Scalar as GoldenScalar>::Repr::try_from(bytes).map_err(|_| Error::InvalidEncoding)?;
+    canonical_scalar::<G>(bytes, repr)
+}
+
+fn canonical_scalar<G: GoldenGroup>(
+    bytes: &[u8],
+    repr: <G::Scalar as GoldenScalar>::Repr,
+) -> Result<G::Scalar> {
+    let scalar = G::Scalar::from_repr(&repr)?;
+    if scalar.to_repr().as_ref() != bytes {
+        return Err(Error::InvalidEncoding);
+    }
+    Ok(scalar)
 }
 
 /// Write a group element using its canonical Golden representation.
@@ -1081,9 +1136,28 @@ where
     G: GoldenGroup,
     G::ElementRepr: TryFrom<Vec<u8>>,
 {
-    let repr = G::ElementRepr::try_from(reader.read_exact(G::ELEMENT_REPR_BYTES)?.to_vec())
-        .map_err(|_| Error::InvalidEncoding)?;
-    G::decode_element(&repr)
+    let bytes = reader.read_exact(G::ELEMENT_REPR_BYTES)?;
+    let repr = G::ElementRepr::try_from(bytes.to_vec()).map_err(|_| Error::InvalidEncoding)?;
+    canonical_element::<G>(bytes, repr)
+}
+
+/// Read a canonical group element without allocating a byte vector.
+pub fn read_element_from_slice<G>(reader: &mut WireReader<'_>) -> Result<G::Element>
+where
+    G: GoldenGroup,
+    G::ElementRepr: for<'a> TryFrom<&'a [u8]>,
+{
+    let bytes = reader.read_exact(G::ELEMENT_REPR_BYTES)?;
+    let repr = G::ElementRepr::try_from(bytes).map_err(|_| Error::InvalidEncoding)?;
+    canonical_element::<G>(bytes, repr)
+}
+
+fn canonical_element<G: GoldenGroup>(bytes: &[u8], repr: G::ElementRepr) -> Result<G::Element> {
+    let point = G::decode_element(&repr)?;
+    if G::encode_element(&point).as_ref() != bytes {
+        return Err(Error::InvalidEncoding);
+    }
+    Ok(point)
 }
 
 fn ensure_increasing(last: &mut Option<ParticipantIndex>, next: ParticipantIndex) -> Result<()> {

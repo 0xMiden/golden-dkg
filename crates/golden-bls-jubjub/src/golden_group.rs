@@ -96,6 +96,9 @@ fn mul_generator_with_table(
 #[derive(Clone, Copy, Default)]
 pub struct JubjubScalar(pub Fr);
 
+// zeroize performs a volatile overwrite with the field's zero value.
+impl zeroize::DefaultIsZeroes for JubjubScalar {}
+
 impl fmt::Debug for JubjubScalar {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_tuple("JubjubScalar").field(&"<redacted>").finish()
@@ -179,6 +182,9 @@ impl GoldenScalar for JubjubScalar {
 /// Wrapper around a Jubjub prime-order-subgroup point.
 #[derive(Clone, Copy, Default)]
 pub struct JubjubElement(pub SubgroupPoint);
+
+// A full overwrite with the public identity erases a DH intermediate.
+impl zeroize::DefaultIsZeroes for JubjubElement {}
 
 impl fmt::Debug for JubjubElement {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

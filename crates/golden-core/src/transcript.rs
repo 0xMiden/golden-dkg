@@ -23,9 +23,12 @@ pub(crate) fn transcript_root_from_slice(bytes: &[u8]) -> Result<TranscriptRoot>
 }
 
 /// Deterministic SHA-256 transcript builder for Golden protocol roots.
+/// Its owned hash state and input buffer are wiped on drop.
 pub struct TranscriptBuilder {
     hasher: Sha256,
 }
+
+impl zeroize::ZeroizeOnDrop for TranscriptBuilder where Sha256: zeroize::ZeroizeOnDrop {}
 
 impl TranscriptBuilder {
     pub(crate) fn new(label: &'static [u8]) -> Self {

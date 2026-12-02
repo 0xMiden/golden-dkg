@@ -87,6 +87,9 @@ fn mul_generator_with_table(
 #[derive(Clone, Copy, Default)]
 pub struct Secp256k1Scalar(pub Fq);
 
+// zeroize performs a volatile overwrite with the field's zero value.
+impl zeroize::DefaultIsZeroes for Secp256k1Scalar {}
+
 impl fmt::Debug for Secp256k1Scalar {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_tuple("Secp256k1Scalar")
@@ -176,6 +179,9 @@ impl GoldenScalar for Secp256k1Scalar {
 /// Wrapper around the Secp256k1 projective group element.
 #[derive(Clone, Copy, Default)]
 pub struct Secp256k1Element(pub Secp256k1);
+
+// A full overwrite with the public identity erases a DH intermediate.
+impl zeroize::DefaultIsZeroes for Secp256k1Element {}
 
 impl fmt::Debug for Secp256k1Element {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
