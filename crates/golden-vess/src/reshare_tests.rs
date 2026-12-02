@@ -1,6 +1,8 @@
 use crate::{
     test_group::{Element, Group, Scalar},
-    test_support::{board, complete, idx, predecessor, reshare_fixture as fixture},
+    test_support::{
+        board, complete, decode, idx, predecessor, reshare_fixture as fixture, roundtrip,
+    },
     vess::Branch,
     SharingKind::{Key, Zero},
     VessParams::{Compact, Test},
@@ -196,27 +198,6 @@ fn soundness(
     assert_quorums(&next_outputs, next_t, secret);
 }
 
-fn check_config(value: &ReshareConfig<Group>) -> Result<ReshareConfig<Group>> {
-    let old = &value.predecessor;
-    let predecessor = OldEpochState::new(
-        old.threshold,
-        old.public_key,
-        old.public_shares.clone(),
-        old.completion_root,
-        old.kind,
-    )?;
-    let new = &value.recipients;
-    let recipients = VessSetup::new(new.params, new.threshold, new.recipients.clone())?;
-    ReshareConfig::new(
-        value.transition_id,
-        value.old_epoch,
-        value.new_epoch,
-        predecessor,
-        recipients,
-        value.corruption,
-    )
-}
-
 fn rejection(seed: [u8; 32]) {
     let f = fixture::<Group>(&[1, 2, 3], 2, &[2, 3, 7], 2, Test, Key);
     let c = &f.config;
@@ -324,7 +305,7 @@ fn rejection(seed: [u8; 32]) {
     for old_t in [1, 2] {
         for new_t in [1, 2] {
             let valid = fixture::<Group>(&[1, 2, 3], old_t, &[2, 3, 7], new_t, Compact, Key).config;
-            assert_eq!(check_config(&valid).unwrap().root(), valid.root());
+            assert_eq!(roundtrip(&valid).root(), valid.root());
             for fault in 0..16 {
                 let mut bad = valid.clone();
                 match fault {
@@ -361,12 +342,12 @@ fn rejection(seed: [u8; 32]) {
                             .recipients
                             .insert(idx(233), Group::generator());
                     }
-                    12 => bad.recipients.threshold = 0,
+                    12 => bad.recipients.params = Test,
                     13 => bad.recipients.recipients.clear(),
                     14 => bad.predecessor.threshold = usize::MAX,
                     _ => bad.corruption.old = usize::MAX,
                 }
-                assert!(check_config(&bad).is_err(), "fault {fault}");
+                assert!(decode(&bad).is_err(), "fault {fault}");
             }
         }
     }
@@ -410,10 +391,10 @@ fn topology_edges_preserve_the_key() {
     }
 }
 
-fn reshare_roundtrip<G: VessGroup>() {
+fn wire_reshare_roundtrip<G: VessGroup>() {
     let fixture = fixture::<G>(&[1, 2, 3], 2, &[2, 3, 7], 2, Compact, Key);
-    let config = fixture.config.clone();
-    let board = board(&fixture);
+    let config = roundtrip(&fixture.config);
+    let board: Vec<_> = board(&fixture).iter().map(roundtrip).collect();
     let accepted = select_accepted_dealers(&config, &board).unwrap();
     let outputs = recover(&accepted, &fixture.keys);
     assert_quorums(&outputs, 2, fixture.old.coefficients()[0].clone());
@@ -425,17 +406,17 @@ fn reshare_roundtrip<G: VessGroup>() {
 
 #[test]
 fn p256_resharing_with_overlap_and_changed_indices() {
-    reshare_roundtrip::<golden_rustcrypto::P256Backend>();
+    wire_reshare_roundtrip::<golden_rustcrypto::P256Backend>();
 }
 
 #[test]
-fn little_endian_secp_resharing() {
+fn little_endian_secp_resharing_survives_wire_reload() {
     type G = golden_halo2curves::golden_group::Secp256k1GoldenGroup;
     assert_eq!(
         <G as GoldenGroup>::Scalar::repr_byte_order(),
         golden_core::FieldByteOrder::LittleEndian
     );
-    reshare_roundtrip::<G>();
+    wire_reshare_roundtrip::<G>();
 }
 
 #[test]

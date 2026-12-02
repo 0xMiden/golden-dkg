@@ -13,6 +13,7 @@ mod mre;
 pub mod params;
 pub mod reshare;
 pub mod vess;
+pub mod wire;
 
 #[cfg(test)]
 mod reshare_tests;
@@ -22,6 +23,8 @@ mod test_group;
 mod test_support;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod wire_tests;
 
 use golden_core::{GoldenGroup, GoldenScalar};
 use zeroize::Zeroize;

@@ -5,12 +5,13 @@ use subtle::ConstantTimeEq;
 
 use crate::{
     hash,
-    test_support::{idx as index, primitive_fixture as fixture},
+    test_support::{idx as index, nested, primitive_fixture as fixture},
     vess::{self, Branch},
+    wire::WireEncode,
     *,
 };
 
-fn round_trip<G: VessGroup>() {
+pub(super) fn round_trip<G: VessGroup>() -> Vec<u8> {
     let params = VessParams::Compact;
     let (setup, keys, poly) = fixture::<G>(params);
     let mut rng = ChaCha20Rng::from_seed([31; 32]);
@@ -18,6 +19,9 @@ fn round_trip<G: VessGroup>() {
     assert_eq!(dealing.params(), params);
     assert_eq!(dealing.recipient_count(), keys.len());
     assert!(verify(&setup, &dealing, &[5; 32]).is_ok());
+    let bytes = dealing.to_nested_wire_bytes();
+    let dealing: VessDealing<G> = nested(&bytes).unwrap();
+    assert_eq!(dealing.to_nested_wire_bytes(), bytes);
     let verified = verify(&setup, &dealing, &[5; 32]).unwrap();
     for (&i, key) in &keys {
         let share = decrypt(&verified, i, key).unwrap();
@@ -33,11 +37,7 @@ fn round_trip<G: VessGroup>() {
     let mut wrong_count = dealing.clone();
     wrong_count.recipient_count += 1;
     assert!(verify(&setup, &wrong_count, &[5; 32]).is_err());
-}
-
-#[test]
-fn p256_production_round_trips() {
-    round_trip::<golden_rustcrypto::P256Backend>();
+    bytes
 }
 
 #[test]

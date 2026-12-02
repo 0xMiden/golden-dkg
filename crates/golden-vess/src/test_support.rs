@@ -9,6 +9,23 @@ pub(crate) fn idx(i: u32) -> ParticipantIndex {
     ParticipantIndex::new(i).unwrap()
 }
 
+pub(crate) fn decode<T: wire::WireMessage>(value: &T) -> Result<T> {
+    wire::from_wire_bytes(&wire::to_wire_bytes(value))
+}
+
+pub(crate) fn roundtrip<T: wire::WireMessage>(value: &T) -> T {
+    let decoded = decode(value).unwrap();
+    assert_eq!(wire::to_wire_bytes(&decoded), wire::to_wire_bytes(value));
+    decoded
+}
+
+pub(crate) fn nested<T: wire::WireDecode>(bytes: &[u8]) -> golden_core::Result<T> {
+    let mut reader = golden_core::wire::WireReader::new(bytes);
+    let value = T::read_wire(&mut reader)?;
+    reader.finish()?;
+    Ok(value)
+}
+
 pub(crate) fn predecessor<G: VessGroup>(
     polynomial: &Polynomial<G::Scalar>,
     members: &[u32],
