@@ -1,8 +1,10 @@
-use crate::{
+use super::{
     test_group::{Element, Group, Scalar},
     test_support::{
-        board, complete, decode, idx, predecessor, reshare_fixture as fixture, roundtrip,
+        self, board, complete, decode, idx, predecessor, reshare_fixture as fixture, roundtrip,
     },
+};
+use crate::{
     vess::Branch,
     SharingKind::{Key, Zero},
     VessParams::{Compact, Test},
@@ -556,7 +558,7 @@ fn setup_recipient_and_branch_work_limits_accept_the_boundary() {
 
 #[test]
 fn secret_owners_wipe_on_drop_and_failed_consuming_completion() {
-    use crate::test_group::record_wipes;
+    use super::test_group::record_wipes;
     let mut f = fixture::<Group>(&[1], 1, &[2], 1, Test, Key);
     let board = board(&f);
     let accepted = select_accepted_dealers(&f.config, &board).unwrap();

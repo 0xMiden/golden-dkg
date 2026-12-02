@@ -1,11 +1,16 @@
+mod reshare_tests;
+mod test_group;
+mod test_support;
+mod wire_tests;
+
 use golden_core::{GoldenScalar, Polynomial};
 use golden_rustcrypto::P256Backend;
 use rand_chacha::{rand_core::SeedableRng, ChaCha20Rng};
 use subtle::ConstantTimeEq;
 
+use self::test_support::{idx as index, nested, primitive_fixture as fixture};
 use crate::{
     hash,
-    test_support::{idx as index, nested, primitive_fixture as fixture},
     vess::{self, Branch},
     wire::WireEncode,
     *,
@@ -156,7 +161,7 @@ fn recompress<G: VessGroup>(setup: &VessSetup<G>, dealing: &mut VessDealing<G>) 
 
 #[test]
 fn noncanonical_decrypted_scalars_are_skipped_or_fail_when_all_are_bad() {
-    use crate::test_group::Group;
+    use self::test_group::Group;
     let (setup, keys, poly) = fixture::<Group>(VessParams::Test);
     let mut rng = ChaCha20Rng::from_seed([49; 32]);
     let original = encrypt(&setup, &poly, [5; 32], &mut rng).unwrap();
@@ -247,7 +252,7 @@ fn encryption_rejects_the_wrong_coefficient_count() {
 
 #[test]
 fn evaluation_wipes_products_overwritten_accumulators_and_result() {
-    use crate::test_group::{record_wipes, Scalar};
+    use self::test_group::{record_wipes, Scalar};
     let ((), wipes) = record_wipes(|| {
         let value = crate::mre::evaluate_secret(&[Scalar(42), Scalar(19), Scalar(7)], &Scalar(3));
         assert_eq!(*value, Scalar(162));

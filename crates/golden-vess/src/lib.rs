@@ -16,15 +16,8 @@ pub mod vess;
 pub mod wire;
 
 #[cfg(test)]
-mod reshare_tests;
-#[cfg(test)]
-mod test_group;
-#[cfg(test)]
-mod test_support;
-#[cfg(test)]
+#[path = "../tests/mod.rs"]
 mod tests;
-#[cfg(test)]
-mod wire_tests;
 
 use golden_core::{GoldenGroup, GoldenScalar};
 use zeroize::Zeroize;

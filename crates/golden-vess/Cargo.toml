@@ -9,6 +9,8 @@ readme = "README.md"
 repository.workspace = true
 rust-version.workspace = true
 publish = ["crates-io"]
+# The library loads the private unit tests from tests/mod.rs.
+autotests = false
 
 [dependencies]
 golden-core = { workspace = true }

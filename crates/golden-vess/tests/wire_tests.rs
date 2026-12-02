@@ -1,6 +1,8 @@
+use super::{
+    test_group::{self, Group, Scalar},
+    test_support::{self, board, complete, decode, idx, nested, reshare_fixture, roundtrip},
+};
 use crate::{
-    test_group::{Group, Scalar},
-    test_support::{board, complete, decode, idx, nested, reshare_fixture, roundtrip},
     wire::{self, WireEncode, WireMessage},
     *,
 };
@@ -211,8 +213,7 @@ fn literal_config_layout_pins_nested_predecessor_and_setup() {
 
 #[test]
 fn registration_has_a_fixed_independent_byte_example() {
-    let key =
-        EpochEncryptionKey::<Group>::new([9; 32], idx(2), crate::test_group::Element(209)).unwrap();
+    let key = EpochEncryptionKey::<Group>::new([9; 32], idx(2), test_group::Element(209)).unwrap();
     // 4^31 = 209 in the note's group. All envelope bytes are literal here.
     let expected = hex::decode(concat!(
         "676f6c64656e2d766573732d776972652d763101000000000000001765706f63682d656e6372797074696f6e2d",
