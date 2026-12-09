@@ -150,7 +150,7 @@ fn nested_constructor_invariants_are_rechecked() {
 
 #[test]
 fn compact_layout_and_challenge_positions_match_independent_vectors() {
-    // Literal field encodings from the independent pre-consolidation fixture.
+    // Literal field encodings with the bulk transcript framing.
     let mut bytes = vec![0];
     for count in [2u64, 3] {
         bytes.extend_from_slice(&count.to_be_bytes());
@@ -168,7 +168,7 @@ fn compact_layout_and_challenge_positions_match_independent_vectors() {
     let dealing: VessDealing<Group> = nested(&bytes).unwrap();
     assert_eq!(
         hex::encode(dealing.root()),
-        "2b1c55a3d02ee54c1c4a05071f89287e730c5766d3e69825de77788b3d25125a"
+        "cd62396c31c147a747348ff77add2e6c4ccd305b2eea348a2487d950f1742d8a"
     );
     assert_eq!(dealing.to_nested_wire_bytes(), bytes);
     let message = ReshareDealing {
@@ -183,12 +183,12 @@ fn compact_layout_and_challenge_positions_match_independent_vectors() {
 #[test]
 fn compact_proof_matches_serial_bytes() {
     let bytes = crate::tests::round_trip::<golden_rustcrypto::P256Backend>();
-    // Preserve the original vector by prepending its fixed legacy envelope.
+    // Pin the new transcript under the fixture's fixed legacy envelope.
     let mut legacy = b"golden-vess-wire-v1\x02\0\0\0\0\0\0\0\x0fvess-dealing-v1\0\0\0\0\0\0\0\x12rustcrypto-p256-v1".to_vec();
     legacy.extend_from_slice(&bytes);
     assert_eq!(
         digest(&legacy),
-        "471f95e545a1c7bc816fc6b2612999e0567b63d24f37a42f4f12213b32b3dfb0"
+        "2ac3ea9add7e208cab45a61da3e3ba4da43f2f41363ce9b0d46b9b1cf4acc31d"
     );
 }
 

@@ -215,10 +215,7 @@ impl<G: VessGroup> VessDealing<G> {
                     polynomial,
                     ciphertext,
                 } => {
-                    t.usize(b"masked", polynomial.len());
-                    for coefficient in polynomial {
-                        t.scalar::<G>(b"coefficient", coefficient);
-                    }
+                    t.scalars::<G>(b"masked", polynomial);
                     mre::append(&mut t, ciphertext);
                 }
             }

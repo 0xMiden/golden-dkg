@@ -81,6 +81,38 @@ impl TranscriptBuilder {
         self.bytes(label, G::encode_element(value).as_ref());
     }
 
+    /// Append canonical fixed-width elements without allocating a buffer.
+    ///
+    /// This has the same framing as [`Self::bytes`] applied to the concatenated
+    /// encodings: label length, label, total byte length, then payload. The byte
+    /// length separates consecutive fields, including empty vectors. Callers
+    /// bind the backend and field types through their protocol's schema.
+    pub fn elements<G: GoldenGroup>(&mut self, label: &'static [u8], values: &[G::Element]) {
+        self.hasher.update((label.len() as u64).to_be_bytes());
+        self.hasher.update(label);
+        self.hasher
+            .update(((values.len() as u64) * (G::ELEMENT_REPR_BYTES as u64)).to_be_bytes());
+        for value in values {
+            self.hasher.update(G::encode_element(value).as_ref());
+        }
+    }
+
+    /// Append canonical fixed-width scalars with the framing of [`Self::elements`].
+    /// Temporary scalar encodings are wiped after absorption.
+    pub fn scalars<G: GoldenGroup>(&mut self, label: &'static [u8], values: &[G::Scalar])
+    where
+        <G::Scalar as GoldenScalar>::Repr: zeroize::Zeroize,
+    {
+        self.hasher.update((label.len() as u64).to_be_bytes());
+        self.hasher.update(label);
+        self.hasher
+            .update(((values.len() as u64) * (G::Scalar::REPR_BYTES as u64)).to_be_bytes());
+        for value in values {
+            let repr = zeroize::Zeroizing::new(value.to_repr());
+            self.hasher.update(repr.as_ref());
+        }
+    }
+
     /// Finish the transcript and return its root.
     pub fn root(self) -> TranscriptRoot {
         self.hasher.finalize().into()
@@ -237,6 +269,34 @@ mod tests {
         a.bytes(b"bytes", b"abc");
         let mut b = TranscriptBuilder::new(b"dealing");
         b.bytes(b"bytes", b"abcd");
+        assert_ne!(a.root(), b.root());
+    }
+
+    #[test]
+    fn bulk_fields_match_bytes_and_preserve_field_boundaries() {
+        let values = [TinyScalar::from_u64(7).unwrap(), TinyScalar::zero()];
+        for count in 0..=values.len() {
+            let values = &values[..count];
+            let bytes: Vec<_> = values.iter().flat_map(|v| v.to_repr()).collect();
+            let mut expected = TranscriptBuilder::new(b"bulk");
+            expected.bytes(b"values", &bytes);
+            expected.bytes(b"next", b"end");
+            let mut elements = TranscriptBuilder::new(b"bulk");
+            elements.elements::<TinyGroup>(b"values", values);
+            elements.bytes(b"next", b"end");
+            let mut scalars = TranscriptBuilder::new(b"bulk");
+            scalars.scalars::<TinyGroup>(b"values", values);
+            scalars.bytes(b"next", b"end");
+            let expected = expected.root();
+            assert_eq!(elements.root(), expected);
+            assert_eq!(scalars.root(), expected);
+        }
+        let mut a = TranscriptBuilder::new(b"bulk");
+        a.elements::<TinyGroup>(b"x", &values[..1]);
+        a.elements::<TinyGroup>(b"x", &values[1..]);
+        let mut b = TranscriptBuilder::new(b"bulk");
+        b.elements::<TinyGroup>(b"x", &values);
+        b.elements::<TinyGroup>(b"x", &[]);
         assert_ne!(a.root(), b.root());
     }
 }

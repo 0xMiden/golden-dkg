@@ -111,8 +111,5 @@ pub(crate) fn append_commitment<G: GoldenGroup>(
     t: &mut TranscriptBuilder,
     coefficients: &[G::Element],
 ) {
-    t.usize(b"coefficients", coefficients.len());
-    for coefficient in coefficients {
-        t.element::<G>(b"coefficient", coefficient);
-    }
+    t.elements::<G>(b"coefficients", coefficients);
 }

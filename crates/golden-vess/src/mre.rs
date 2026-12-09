@@ -97,13 +97,7 @@ pub(crate) fn decrypt<G: VessGroup>(
 
 pub(crate) fn append<G: GoldenGroup>(t: &mut TranscriptBuilder, ciphertext: &Ciphertext<G>) {
     t.element::<G>(b"ephemeral", &ciphertext.ephemeral);
-    t.usize(
-        b"ciphertexts",
-        ciphertext.shares.len() / G::Scalar::REPR_BYTES,
-    );
-    for share in ciphertext.shares.chunks(G::Scalar::REPR_BYTES) {
-        t.bytes(b"ciphertext", share);
-    }
+    t.bytes(b"ciphertexts", &ciphertext.shares);
 }
 
 pub(crate) fn replace_secret<S: Zeroize>(value: &mut Zeroizing<S>, next: S) {
