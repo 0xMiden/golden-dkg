@@ -9,11 +9,13 @@ use std::any::{Any, TypeId};
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
-use digest::{ExtendableOutput, Update, XofReader};
 #[cfg(all(feature = "cycle-pedersen", not(feature = "bulletproofs-compat")))]
 use group::Group;
 use p3_maybe_rayon::prelude::*;
-use sha3::Shake256;
+use sha3::{
+    digest::{ExtendableOutput, Update, XofReader},
+    Shake256,
+};
 
 use crate::cycle::Cycle;
 

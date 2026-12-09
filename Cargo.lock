@@ -142,7 +142,6 @@ version = "0.5.0"
 dependencies = [
  "criterion",
  "curve25519-dalek",
- "digest 0.10.7",
  "ff 0.13.1",
  "ff 0.14.0",
  "group 0.13.0",
@@ -153,7 +152,7 @@ dependencies = [
  "rand_chacha",
  "rand_core 0.6.4",
  "serde",
- "sha3 0.10.9",
+ "sha3",
  "smallvec",
  "subtle",
  "thiserror",
@@ -856,7 +855,7 @@ dependencies = [
  "serde",
  "serde_test",
  "sha2 0.11.1",
- "sha3 0.11.0",
+ "sha3",
  "subtle",
  "thiserror",
  "zeroize",
@@ -1807,16 +1806,6 @@ dependencies = [
  "cfg-if",
  "cpufeatures 0.3.1",
  "digest 0.11.3",
-]
-
-[[package]]
-name = "sha3"
-version = "0.10.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "77fd7028345d415a4034cf8777cd4f8ab1851274233b45f84e3d955502d93874"
-dependencies = [
- "digest 0.10.7",
- "keccak 0.1.6",
 ]
 
 [[package]]
