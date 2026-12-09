@@ -102,6 +102,42 @@ fn challenge_subset_has_exact_cardinality_and_canonical_order() {
 }
 
 #[test]
+fn xof_components_wipe_and_reads_are_independent_of_chunking() {
+    use sha3::digest::{
+        block_api::{Buffer, CoreProxy, ExtendableOutputCore},
+        block_buffer::ReadBuffer,
+        consts::U136,
+    };
+    // digest's XOF wrappers own these four components. Each wipes on drop
+    // when sha3/zeroize is enabled, including partially consumed buffers.
+    fn wipes<T: zeroize::ZeroizeOnDrop>() {}
+    type Core = <sha3::Shake256 as CoreProxy>::Core;
+    wipes::<Core>();
+    wipes::<Buffer<Core>>();
+    wipes::<<Core as ExtendableOutputCore>::ReaderCore>();
+    wipes::<ReadBuffer<U136>>();
+
+    let mut whole = [0; 300];
+    hash::expand(&[0; 32], 0, &[0; 32]).bytes(&mut whole);
+    let mut stream = hash::expand(&[0; 32], 0, &[0; 32]);
+    let mut chunked = [0; 300];
+    let mut offset = 0;
+    for size in [0, 8, 23, 1, 104, 0, 137, 27] {
+        stream.bytes(&mut chunked[offset..offset + size]);
+        offset += size;
+    }
+    assert_eq!(whole, chunked);
+    // Independently computed with Python hashlib.shake_256 over the framed inputs.
+    assert_eq!(
+        hex::encode(&whole[..64]),
+        concat!(
+            "7a7c212c348679b2a12e821bf1a84d6d277aa66f7a202cbd8b443ff3edb86ea15",
+            "7f46638903e21d3f39294b35baf765df55d9f957c0f440a8b4aacd06ef31e18",
+        )
+    );
+}
+
+#[test]
 #[allow(clippy::panic)]
 fn invalid_first_selected_branch_does_not_hide_a_valid_later_branch() {
     let (setup, keys, poly) = fixture::<P256Backend>(VessParams::Test);

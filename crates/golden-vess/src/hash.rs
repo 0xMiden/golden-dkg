@@ -1,7 +1,10 @@
 //! Domain-separated hashes and unbiased sampling.
 
 use golden_core::{GoldenGroup, GoldenScalar, TranscriptBuilder, TranscriptRoot};
-use sha2::{Digest, Sha256};
+use sha3::{
+    digest::{ExtendableOutput, Update, XofReader},
+    Shake256, Shake256Reader,
+};
 use zeroize::{Zeroize, Zeroizing};
 
 use crate::{Error, Result};
@@ -17,32 +20,48 @@ pub(crate) fn associated_data(setup: &TranscriptRoot, context: &TranscriptRoot) 
     t.root()
 }
 
-/// Counter-mode SHA-256 expansion. The seed may be secret.
+/// SHAKE256 with the same field framing as the public SHA-256 transcripts.
+pub(crate) struct XofTranscript {
+    hasher: Shake256,
+}
+
+impl XofTranscript {
+    pub(crate) fn new(role: &'static [u8]) -> Self {
+        let mut hasher = Shake256::default();
+        hasher.update(b"golden-vess-v1");
+        hasher.update(&(role.len() as u64).to_be_bytes());
+        hasher.update(role);
+        Self { hasher }
+    }
+
+    pub(crate) fn bytes(&mut self, label: &'static [u8], bytes: &[u8]) {
+        self.hasher.update(&(label.len() as u64).to_be_bytes());
+        self.hasher.update(label);
+        self.hasher.update(&(bytes.len() as u64).to_be_bytes());
+        self.hasher.update(bytes);
+    }
+
+    pub(crate) fn usize(&mut self, label: &'static [u8], value: usize) {
+        self.bytes(label, &(value as u64).to_be_bytes());
+    }
+
+    pub(crate) fn stream(self) -> Stream {
+        Stream {
+            reader: self.hasher.finalize_xof(),
+        }
+    }
+}
+
+/// Continuous SHAKE256 output. Reading in chunks preserves every output byte.
+/// With sha3's `zeroize` feature, the reader core and its output buffer wipe
+/// on drop; the absorbing core and input buffer also wipe on finalization.
 pub(crate) struct Stream {
-    seed: Zeroizing<[u8; 32]>,
-    counter: u64,
+    reader: Shake256Reader,
 }
 
 impl Stream {
-    pub(crate) fn new(seed: [u8; 32]) -> Self {
-        Self {
-            seed: Zeroizing::new(seed),
-            counter: 0,
-        }
-    }
-
-    pub(crate) fn bytes(&mut self, output: &mut [u8]) -> Result<()> {
-        for chunk in output.chunks_mut(32) {
-            let mut hash = Sha256::new();
-            hash.update(b"golden-vess-v1-stream");
-            hash.update(self.seed.as_ref());
-            hash.update(self.counter.to_be_bytes());
-            self.counter = self.counter.checked_add(1).ok_or(Error::SamplingFailed)?;
-            let mut block = hash.finalize();
-            chunk.copy_from_slice(&block[..chunk.len()]);
-            block[..].zeroize();
-        }
-        Ok(())
+    pub(crate) fn bytes(&mut self, output: &mut [u8]) {
+        self.reader.read(output);
     }
 
     pub(crate) fn scalar<S>(&mut self) -> Result<S>
@@ -55,7 +74,7 @@ impl Stream {
         // of uniformly random canonical-width strings.
         let mut bytes = Zeroizing::new(vec![0; S::REPR_BYTES]);
         for _ in 0..4096 {
-            self.bytes(&mut bytes)?;
+            self.bytes(&mut bytes);
             let repr = Zeroizing::new(
                 S::Repr::try_from(bytes.as_slice()).map_err(|_| Error::SamplingFailed)?,
             );
@@ -74,7 +93,7 @@ impl Stream {
         let cutoff = bound.wrapping_neg() % bound;
         for _ in 0..4096 {
             let mut bytes = [0; 8];
-            self.bytes(&mut bytes)?;
+            self.bytes(&mut bytes);
             let value = u64::from_be_bytes(bytes);
             if value >= cutoff {
                 return usize::try_from(value % bound).map_err(|_| Error::SamplingFailed);
@@ -85,18 +104,20 @@ impl Stream {
 }
 
 pub(crate) fn expand(ad: &TranscriptRoot, k: usize, seed: &[u8; 32]) -> Stream {
-    let mut t = transcript(b"expand");
+    let mut t = XofTranscript::new(b"expand");
     t.bytes(b"ad", ad);
     t.usize(b"branch", k);
     t.bytes(b"seed", seed);
-    Stream::new(t.root())
+    t.stream()
 }
 
 pub(crate) fn subset(seed: TranscriptRoot, n: usize, m: usize) -> Result<Vec<usize>> {
     if m == 0 || m > n {
         return Err(Error::InvalidConfiguration);
     }
-    let mut stream = Stream::new(seed);
+    let mut t = XofTranscript::new(b"subset");
+    t.bytes(b"seed", &seed);
+    let mut stream = t.stream();
     let mut indices: Vec<_> = (0..n).collect();
     for i in 0..m {
         let j = i + stream.below(n - i)?;

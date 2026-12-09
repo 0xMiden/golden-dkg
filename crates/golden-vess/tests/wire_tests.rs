@@ -168,7 +168,7 @@ fn compact_layout_and_challenge_positions_match_independent_vectors() {
     let dealing: VessDealing<Group> = nested(&bytes).unwrap();
     assert_eq!(
         hex::encode(dealing.root()),
-        "cd62396c31c147a747348ff77add2e6c4ccd305b2eea348a2487d950f1742d8a"
+        "c20176b7a4ceb0824ca88e7cd44de4ac499a9548b643a892767626641474739a"
     );
     assert_eq!(dealing.to_nested_wire_bytes(), bytes);
     let message = ReshareDealing {
@@ -188,7 +188,7 @@ fn compact_proof_matches_serial_bytes() {
     legacy.extend_from_slice(&bytes);
     assert_eq!(
         digest(&legacy),
-        "2ac3ea9add7e208cab45a61da3e3ba4da43f2f41363ce9b0d46b9b1cf4acc31d"
+        "74299b70c2c1e485847bc38ff7b0598c7770d8c9dfefe9b972bb3ff9a32a39d6"
     );
 }
 

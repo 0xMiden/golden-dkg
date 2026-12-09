@@ -3,10 +3,7 @@
 use golden_core::{GoldenGroup, GoldenScalar, ParticipantIndex, TranscriptBuilder, TranscriptRoot};
 use zeroize::{Zeroize, Zeroizing};
 
-use crate::{
-    hash::{self, Stream},
-    Result, VessGroup,
-};
+use crate::{hash::XofTranscript, Result, VessGroup};
 
 #[derive(Clone, Debug)]
 pub(crate) struct Ciphertext<G: GoldenGroup> {
@@ -21,18 +18,18 @@ fn pad<G: VessGroup>(
     public_key: &G::Element,
     ephemeral: &G::Element,
     dh: &G::Element,
-) -> Result<Zeroizing<Vec<u8>>> {
-    let mut t = hash::transcript(b"enc");
+) -> Zeroizing<Vec<u8>> {
+    let mut t = XofTranscript::new(b"enc");
     t.bytes(b"ad", ad);
     t.usize(b"branch", k);
-    t.participant(b"recipient", recipient);
-    t.element::<G>(b"key", public_key);
-    t.element::<G>(b"ephemeral", ephemeral);
+    t.bytes(b"recipient", &recipient.get().to_be_bytes());
+    t.bytes(b"key", G::encode_element(public_key).as_ref());
+    t.bytes(b"ephemeral", G::encode_element(ephemeral).as_ref());
     let encoded = Zeroizing::new(G::encode_element(dh));
     t.bytes(b"dh", encoded.as_ref());
     let mut bytes = Zeroizing::new(vec![0; G::Scalar::REPR_BYTES]);
-    Stream::new(t.root()).bytes(&mut bytes)?;
-    Ok(bytes)
+    t.stream().bytes(&mut bytes);
+    bytes
 }
 
 pub(crate) fn encrypt<G: VessGroup>(
@@ -46,7 +43,7 @@ pub(crate) fn encrypt<G: VessGroup>(
     let mut shares = Vec::with_capacity(setup.recipients.len() * G::Scalar::REPR_BYTES);
     for (&recipient, key) in &setup.recipients {
         let dh = Zeroizing::new(G::mul(key, beta));
-        let mut bytes = pad::<G>(ad, k, recipient, key, &ephemeral, &dh)?;
+        let mut bytes = pad::<G>(ad, k, recipient, key, &ephemeral, &dh);
         let coordinate = recipient.to_scalar::<G::Scalar>()?;
         let share = evaluate_secret(mask.coefficients(), &coordinate);
         let repr = Zeroizing::new(share.to_repr());
@@ -74,7 +71,7 @@ pub(crate) fn decrypt<G: VessGroup>(
         &key.public_key(),
         &ciphertext.ephemeral,
         &dh,
-    )?;
+    );
     let start = position
         .checked_mul(G::Scalar::REPR_BYTES)
         .ok_or(crate::Error::DecryptionFailed)?;
