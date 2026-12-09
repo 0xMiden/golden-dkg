@@ -36,6 +36,23 @@ For a threshold of half the members rounded up, the limit is 63 members. Checkin
 
 Standalone messages are key registrations, resharing configs and resharing dealings. VESS dealings are nested in resharing dealings. Setups and predecessor states are nested fields of each config. All public codecs start at v1, and registries reject repeated public keys.
 
+## Transcript roots
+
+Public roots use SHA-256. Setup and predecessor roots bind the backend where public keys and shares enter the transcript. Configuration roots compose those bindings. Associated data always binds the setup and context so standalone VESS and resharing use the same verification and decoding path.
+
+The dealing root hashes the canonical nested wire bytes with a domain separator and backend ID. It includes the complete proof responses. Before verification it identifies unverified content, and the caller must still check the claimed setup against the expected setup. The predecessor root commits explicitly to the sharing kind and joint key as well as its public shares.
+
+The completion root binds the configuration, accepted digest and aggregate commitment. These values suffice to recompute it without the full board. EHTDH1's joint registry root binds the pair of configurations, while its setup context carries the two completion roots separately.
+
+`H_expand` and `H_enc` use SHAKE256 directly over their framed inputs. Challenge sampling consumes a continuous SHAKE256 stream seeded by `H_choose`. The `sha3` dependency enables zeroization of the sponge state and its input and output buffers. `H_compress` and `H_choose` remain separate as required by the simulator in section 4.1.2 of Simple VESS.
+
+The fixed roots in `tests/transcript_roots.txt` cover expansion, encryption pads and the complete resharing root chain. They use the small order-233 test group and the production challenge sizes. An independent Python implementation computes the same vector using only the standard library. Run these checks from the workspace root.
+
+```console
+python3 crates/golden-vess/tests/reference_transcripts.py --check
+cargo nextest run -p golden-vess -E 'test(full_transcript_chain)'
+```
+
 ## Node duties
 
 Nodes must agree on the old state and final board order. Encryption keys must be fresh for each run and separate from signing keys. EHTDH1 needs separate encryption keys for its key and zero runs.

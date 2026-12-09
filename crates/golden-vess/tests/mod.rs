@@ -1,6 +1,7 @@
 mod reshare_tests;
 mod test_group;
 mod test_support;
+mod transcript_vectors;
 mod wire_tests;
 
 use golden_core::{GoldenScalar, Polynomial};
