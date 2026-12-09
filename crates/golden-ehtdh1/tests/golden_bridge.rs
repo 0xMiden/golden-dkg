@@ -253,6 +253,22 @@ fn vess_resharing_opens_old_records_with_a_larger_committee() {
     }
     let first = &new[&idx(2)];
     let context = &first.setup_context;
+    // Pin both inputs and the joint-config digest in this complete bridge run.
+    // The joint digest was checked separately with Python hashlib.sha256 over
+    // the prefix, length-prefixed role and the two length-framed root fields.
+    let roots = [key_config.root(), zero_config.root(), context.registry_root].map(|root| {
+        root.iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>()
+    });
+    assert_eq!(
+        roots,
+        [
+            "238c5dd659ade69184c166780f62861bea48b1e2558ec4d9e34458def8e462e3",
+            "5c691feb320b599e8d91c1fba84d590d3ee40a0d8d8a163587244992ad992c09",
+            "ebb36e8cceac492cb7c47df775173bded4e07cb6fb34796f7557c4b42ef11104",
+        ]
+    );
     assert_eq!(
         golden_ehtdh1::wire::to_wire_bytes(&old[&idx(1)].sealing_key),
         golden_ehtdh1::wire::to_wire_bytes(&first.sealing_key)
