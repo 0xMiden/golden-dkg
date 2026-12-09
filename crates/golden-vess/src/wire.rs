@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 use golden_core::{
     wire::{
         read_element_from_slice as read_point, read_scalar_from_slice as read_scalar,
-        write_element, write_len, write_scalar, write_u32, WireReader,
+        write_element, write_len, write_u32, WireReader,
     },
     Error as CoreError, FeldmanCommitment, GoldenScalar, ParticipantIndex, Result as CoreResult,
 };
@@ -201,14 +201,22 @@ impl<G: VessGroup> WireDecode for ReshareConfig<G> {
 
 impl<G: VessGroup> WireEncode for VessDealing<G> {
     fn write_wire(&self, out: &mut Vec<u8>) {
-        out.push(params_tag(self.params));
-        write_len(out, self.commitment.coefficients().len());
-        write_len(out, self.recipient_count);
-        out.extend_from_slice(&self.setup_root);
-        out.extend_from_slice(&self.context);
-        out.extend_from_slice(&self.compressed);
+        self.write_public(|bytes| out.extend_from_slice(bytes));
+    }
+}
+
+impl<G: VessGroup> VessDealing<G> {
+    // Shared by WireEncode and root(). The header fixes field widths and the
+    // challenge fixes response positions, with selected branches encoded first.
+    pub(crate) fn write_public(&self, mut write: impl FnMut(&[u8])) {
+        write(&[params_tag(self.params)]);
+        write(&(self.commitment.coefficients().len() as u64).to_be_bytes());
+        write(&(self.recipient_count as u64).to_be_bytes());
+        write(&self.setup_root);
+        write(&self.context);
+        write(&self.compressed);
         for coefficient in self.commitment.coefficients() {
-            write_element::<G>(out, coefficient);
+            write(G::encode_element(coefficient).as_ref());
         }
         for branch in &self.branches {
             if let Branch::Masked {
@@ -217,15 +225,15 @@ impl<G: VessGroup> WireEncode for VessDealing<G> {
             } = branch
             {
                 for scalar in polynomial {
-                    write_scalar::<G>(out, scalar);
+                    write(scalar.to_repr().as_ref());
                 }
-                write_element::<G>(out, &ciphertext.ephemeral);
-                out.extend_from_slice(&ciphertext.shares);
+                write(G::encode_element(&ciphertext.ephemeral).as_ref());
+                write(&ciphertext.shares);
             }
         }
         for branch in &self.branches {
             if let Branch::Seed(seed) = branch {
-                out.extend_from_slice(seed);
+                write(seed);
             }
         }
     }

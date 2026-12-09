@@ -153,6 +153,9 @@ impl<G: VessGroup> OldEpochState<G> {
     }
 
     /// Root binding all public predecessor state and its completion lineage.
+    ///
+    /// Commits to the full public representation, including the sharing kind
+    /// and joint key, even though validated shares determine both values.
     pub fn root(&self) -> TranscriptRoot {
         let mut t = hash::transcript(b"predecessor");
         t.bytes(b"backend", G::BACKEND_ID.as_bytes());
@@ -243,7 +246,8 @@ impl<G: VessGroup> ReshareConfig<G> {
             return Err(Error::InvalidReshareConfiguration);
         }
         let mut t = hash::transcript(b"reshare-config");
-        t.bytes(b"backend", G::BACKEND_ID.as_bytes());
+        // Backend-dependent values are bound by the predecessor and setup
+        // leaf roots. Composition through these roots preserves that binding.
         t.bytes(b"transition", &transition_id);
         t.bytes(b"old-epoch", &old_epoch);
         t.bytes(b"new-epoch", &new_epoch);
@@ -480,6 +484,10 @@ impl<G: VessGroup> ReshareOutput<G> {
 }
 
 /// Aggregate commitments using Lagrange weights over the old dealer indices.
+///
+/// The completion root explicitly binds the configuration, accepted digest,
+/// and aggregate commitment. Holders of these public values can recompute it
+/// without retaining the full finalized board.
 pub fn aggregate_reshare_public<G: VessGroup>(
     accepted: &AcceptedDealings<'_, G>,
 ) -> Result<ResharePublicOutput<G>> {
@@ -507,9 +515,7 @@ fn aggregate_with_weights<G: VessGroup>(
     let mut t = hash::transcript(b"reshare-completion");
     t.bytes(b"config", &config.root);
     t.bytes(b"accepted", &accepted.root);
-    for coefficient in commitment.coefficients() {
-        t.element::<G>(b"coefficient", coefficient);
-    }
+    hash::append_commitment::<G>(&mut t, commitment.coefficients());
     let predecessor = OldEpochState::from_commitment(
         &commitment,
         &config.recipients,

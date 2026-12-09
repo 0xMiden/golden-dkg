@@ -13,6 +13,8 @@ pub(crate) fn transcript(role: &'static [u8]) -> TranscriptBuilder {
     TranscriptBuilder::with_prefix(b"golden-vess-v1", role)
 }
 
+// Standalone VESS and resharing use H(setup, context) so verification and wire
+// decoding derive the same challenge without a mode-dependent branch layout.
 pub(crate) fn associated_data(setup: &TranscriptRoot, context: &TranscriptRoot) -> TranscriptRoot {
     let mut t = transcript(b"associated-data");
     t.bytes(b"setup", setup);

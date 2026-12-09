@@ -10,6 +10,9 @@
 //! transition ID is derived from that root using the existing EHTDH1 rule,
 //! so `Combiner` and its session checks remain unchanged. Both completion
 //! roots bind their full configurations and accepted dealings.
+//! The joint registry root authenticates the pair of configurations without
+//! requiring either finalized board or its completion proof. Completion roots
+//! remain explicit, separate fields of `SetupContext` for the resulting shares.
 
 use std::collections::BTreeMap;
 

@@ -8,6 +8,7 @@ use golden_core::{
 #[cfg(feature = "parallel")]
 use p3_maybe_rayon::prelude::*;
 use rand_core::CryptoRngCore;
+use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 use zeroize::Zeroizing;
 
@@ -200,27 +201,22 @@ impl<G: VessGroup> VessDealing<G> {
     pub fn recipient_count(&self) -> usize {
         self.recipient_count
     }
-    /// Digest of the complete public dealing, including proof responses.
+    /// Digest of the canonical public wire payload, including proof responses.
+    ///
+    /// Computes SHA-256 over `golden-vess-v1-dealing-wire`, the backend ID
+    /// (prefixed by its big-endian u64 byte length), and the nested wire bytes.
+    /// The encoding streams directly into the hasher without an allocation.
+    ///
+    /// Before verification this is an unverified content digest. It does not
+    /// check the claimed setup root against the caller's expected setup or
+    /// establish that the proof is valid. Use [`verify`] for those checks.
     pub fn root(&self) -> TranscriptRoot {
-        let mut t = hash::transcript(b"dealing");
-        t.bytes(b"setup", &self.setup_root);
-        t.bytes(b"context", &self.context);
-        hash::append_commitment::<G>(&mut t, self.commitment.coefficients());
-        t.bytes(b"compressed", &self.compressed);
-        t.usize(b"branches", self.branches.len());
-        for branch in &self.branches {
-            match branch {
-                Branch::Seed(seed) => t.bytes(b"seed", seed),
-                Branch::Masked {
-                    polynomial,
-                    ciphertext,
-                } => {
-                    t.scalars::<G>(b"masked", polynomial);
-                    mre::append(&mut t, ciphertext);
-                }
-            }
-        }
-        t.root()
+        let mut hasher = Sha256::new();
+        hasher.update(b"golden-vess-v1-dealing-wire");
+        hasher.update((G::BACKEND_ID.len() as u64).to_be_bytes());
+        hasher.update(G::BACKEND_ID.as_bytes());
+        self.write_public(|bytes| hasher.update(bytes));
+        hasher.finalize().into()
     }
 
     /// Commitment to the encrypted polynomial.
@@ -233,6 +229,10 @@ impl<G: VessGroup> VessDealing<G> {
     }
 
     pub(crate) fn selected(&self, ad: &TranscriptRoot) -> Result<Vec<usize>> {
+        // Simple VESS §4 and §4.1.2 (https://eprint.iacr.org/2025/1175):
+        // the simulator samples h, derives H_choose(ad, C, h), then programs
+        // H_compress for the constructed branches. Keep these hashes separate.
+        // The decoder also needs the challenge before reading branch responses.
         let mut t = hash::transcript(b"choose");
         t.bytes(b"ad", ad);
         hash::append_commitment::<G>(&mut t, self.commitment.coefficients());

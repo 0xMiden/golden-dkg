@@ -168,7 +168,7 @@ fn compact_layout_and_challenge_positions_match_independent_vectors() {
     let dealing: VessDealing<Group> = nested(&bytes).unwrap();
     assert_eq!(
         hex::encode(dealing.root()),
-        "c20176b7a4ceb0824ca88e7cd44de4ac499a9548b643a892767626641474739a"
+        "87392c0ebc0c79b6fde2c428346dd33e5082b8c255cfc22dcf6af932e903ae58"
     );
     assert_eq!(dealing.to_nested_wire_bytes(), bytes);
     let message = ReshareDealing {
@@ -193,6 +193,35 @@ fn compact_proof_matches_serial_bytes() {
 }
 
 #[test]
+fn dealing_root_hashes_wire_bytes_without_verifying_the_claimed_setup() {
+    use sha2::{Digest, Sha256};
+    let (f, messages) = fixture(VessParams::Test);
+    let original = &messages[0].dealing;
+    for change in 0..5 {
+        let mut dealing = original.clone();
+        match change {
+            0 => {}
+            1 => dealing.setup_root[0] ^= 1,
+            2 => dealing.recipient_count += 1,
+            3 => dealing.params = VessParams::Compact,
+            _ => dealing.compressed[0] ^= 1,
+        }
+        let mut bytes = b"golden-vess-v1-dealing-wire".to_vec();
+        bytes.extend_from_slice(&(Group::BACKEND_ID.len() as u64).to_be_bytes());
+        bytes.extend_from_slice(Group::BACKEND_ID.as_bytes());
+        bytes.extend_from_slice(&dealing.to_nested_wire_bytes());
+        assert_eq!(dealing.root().as_slice(), Sha256::digest(&bytes).as_slice());
+        assert_eq!(
+            verify(f.config.recipients(), &dealing, &original.context()).is_ok(),
+            change == 0,
+        );
+        if change != 0 {
+            assert_ne!(dealing.root(), original.root());
+        }
+    }
+}
+
+#[test]
 fn literal_config_layout_pins_nested_predecessor_and_setup() {
     let bytes = hex::decode(concat!(
         "676f6c64656e2d766573732d776972652d7631020000000000000011726573686172652d636f6e6669672d7631000000",
@@ -206,7 +235,7 @@ fn literal_config_layout_pins_nested_predecessor_and_setup() {
     let config = wire::from_wire_bytes::<ReshareConfig<Group>>(&bytes).unwrap();
     assert_eq!(
         hex::encode(config.root()),
-        "e01208702e42b6bb7833641326e05e139c2432c5a71112943cadc5693f9f6d8a"
+        "13925411c0a493c0f0e002138e75e9d13ea6caf2e95545d38ccfccb42c879d62"
     );
     assert_eq!(wire::to_wire_bytes(&config), bytes);
 }
