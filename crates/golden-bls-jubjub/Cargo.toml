@@ -22,6 +22,7 @@ jubjub = { workspace = true }
 rand_core = { workspace = true }
 sha2 = { workspace = true }
 subtle = { workspace = true }
+zeroize = { workspace = true }
 
 [dev-dependencies]
 criterion = "0.5"

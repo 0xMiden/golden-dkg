@@ -22,6 +22,15 @@ pub struct UnsealingShare<G: GoldenHashToGroup> {
     share: SecretShare<G>,
 }
 
+impl<G: GoldenHashToGroup> zeroize::Zeroize for UnsealingShare<G>
+where
+    G::Scalar: zeroize::Zeroize,
+{
+    fn zeroize(&mut self) {
+        zeroize::Zeroize::zeroize(&mut self.share);
+    }
+}
+
 impl<G: GoldenHashToGroup> fmt::Debug for UnsealingShare<G> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter

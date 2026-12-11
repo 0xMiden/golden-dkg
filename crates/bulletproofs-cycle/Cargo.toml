@@ -24,7 +24,6 @@ smallvec = { workspace = true }
 subtle = { workspace = true }
 zeroize = { workspace = true, optional = true }
 thiserror = { workspace = true }
-digest = { version = "0.10", default-features = false }
 
 [dev-dependencies]
 criterion = "0.5"

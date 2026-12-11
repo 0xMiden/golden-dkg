@@ -35,6 +35,8 @@ multiple-versions = "deny"
 skip = [
   # halo2derive still depends on syn 1.
   { name = "syn", version = "=1.0.109" },
+  # Merlin 3 requires keccak 0.1; SHA-3 0.11 requires keccak 0.2.
+  { name = "keccak", version = "=0.1.6" },
   # RustCrypto 0.14 uses the newer field, RNG, and digest traits. The other
   # curve and symmetric-crypto dependencies still require these older versions.
   { name = "block-buffer", version = "=0.10.4" },

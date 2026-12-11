@@ -32,6 +32,12 @@
 //! [`SetupContext`] agree on backend id, threshold, participant order, and
 //! context session derivation.
 //!
+//! The `vess-bridge` feature adds committee resharing through `golden-vess`.
+//! `material_from_vess_outputs` pairs transitions for the key and zero sharing.
+//! The sealing key stays unchanged, so the new committee can open old records.
+//! The node supplies authenticated finalized boards and handles activation
+//! and durable erasure.
+//!
 //! # Paper mapping
 //!
 //! This crate follows EHTDH1 from ePrint 2025/279 with Golden setup context
@@ -52,8 +58,8 @@
 //! | `W_i = x_i R + z_i S` | [`DecryptionShare::share`] |
 //!
 //! This crate also binds [`SetupContext::root`] into `Hdgd`. That root commits
-//! to the Golden backend id, participant registry root, both DKG session ids,
-//! both DKG transcript roots, and the caller provided epoch.
+//! to the backend id, registry or VESS configuration binding, both run labels
+//! and completion roots, and the application epoch.
 //!
 //! # Security goals
 //!
@@ -91,11 +97,14 @@
 //! validator local storage and avoid long lived copies. This crate cannot
 //! promise that every backend scalar is wiped on drop because
 //! [`GoldenScalar`](golden_core::GoldenScalar) does not require zeroization.
+//! [`Ehtdh1Material::unsealing_share`] gives backends with `Zeroize` support
+//! a protected decryption owner. The VESS bridge also protects its returned
+//! material with `Zeroizing`.
 //!
 //! # Non-goals
 //!
 //! This crate does not provide AEAD authentication of plaintext, validator
-//! networking, accountable decryption, refresh, resharing, TEE custody, replay
+//! networking, accountable decryption, TEE custody, replay
 //! prevention.
 //!
 //! [`wire`] defines canonical bytes for setup material, keys, ciphertexts, and
@@ -221,6 +230,8 @@ pub mod context;
 pub mod decrypt;
 pub mod dkg_bridge;
 pub mod encrypt;
+#[cfg(feature = "vess-bridge")]
+pub mod vess_bridge;
 pub mod wire;
 
 pub use context::{
@@ -230,6 +241,8 @@ pub use context::{
 pub use decrypt::{Combiner, DecryptionShare, UnsealingShare};
 pub use dkg_bridge::{material_from_dkg_outputs, Ehtdh1Material};
 pub use encrypt::{Ciphertext, SealingKey};
+#[cfg(feature = "vess-bridge")]
+pub use vess_bridge::{derive_vess_context_transition_id, material_from_vess_outputs};
 
 #[cfg(test)]
 mod tests {

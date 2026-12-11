@@ -13,6 +13,7 @@ publish = ["crates-io"]
 [dependencies]
 chacha20 = { workspace = true }
 golden-core = { workspace = true }
+golden-vess = { workspace = true, optional = true }
 hkdf = { workspace = true }
 miden-serde-utils = { workspace = true, optional = true }
 rand_core = { workspace = true }
@@ -33,12 +34,17 @@ serde_test = { workspace = true }
 default = []
 miden-serde = ["dep:miden-serde-utils", "golden-core/miden-serde"]
 prototype-bridge = []
+vess-bridge = ["dep:golden-vess"]
 halo2curves-secp256k1 = []
 serde = ["dep:serde", "golden-core/serde"]
 
 [[example]]
 name = "threshold_records"
 required-features = ["prototype-bridge"]
+
+[[example]]
+name = "vess_resharing"
+required-features = ["vess-bridge"]
 
 [lints]
 workspace = true

@@ -54,7 +54,7 @@ fn candidate_compressed_bytes(seed: &[u8; 64], counter: u64) -> [u8; 48] {
 /// encoding and attempt x-coordinate recovery, until one lands on the
 /// curve. `bls12_381` ships no RFC 9380 hash-to-curve outside its
 /// `experimental` feature (whose optional `digest 0.9` dependency conflicts
-/// with this workspace's pinned `digest 0.10`), so this uses the classic
+/// with this workspace's `digest 0.11`), so this uses the classic
 /// try-and-increment technique instead: each candidate succeeds with
 /// probability roughly 1/2 (whether `x^3 + b` is a quadratic residue), so
 /// this converges in a small constant number of iterations with overwhelming
