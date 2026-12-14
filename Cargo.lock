@@ -138,7 +138,7 @@ dependencies = [
 
 [[package]]
 name = "bulletproofs-cycle"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "criterion",
  "curve25519-dalek",
@@ -724,7 +724,7 @@ checksum = "e4eba85ea1d0a966a983acd07deee566e67395d2d96b6fb39e62b5a833f1eb0b"
 
 [[package]]
 name = "golden-bls-jubjub"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "bls12_381",
  "blst",
@@ -744,7 +744,7 @@ dependencies = [
 
 [[package]]
 name = "golden-core"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "miden-serde-utils",
  "p3-maybe-rayon",
@@ -760,7 +760,7 @@ dependencies = [
 
 [[package]]
 name = "golden-ehtdh1"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "chacha20 0.9.1",
  "chacha20poly1305",
@@ -782,7 +782,7 @@ dependencies = [
 
 [[package]]
 name = "golden-evrf"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "bls12_381",
  "bulletproofs-cycle",
@@ -807,7 +807,7 @@ dependencies = [
 
 [[package]]
 name = "golden-halo2curves"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "bulletproofs-cycle",
  "criterion",
@@ -824,7 +824,7 @@ dependencies = [
 
 [[package]]
 name = "golden-rustcrypto"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "golden-core",
  "hex",
@@ -839,7 +839,7 @@ dependencies = [
 
 [[package]]
 name = "golden-vess"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "golden-bls-jubjub",
  "golden-core",
