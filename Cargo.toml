@@ -27,18 +27,18 @@ rust-version = "1.93"
 bls12_381 = { version = "0.8", default-features = false, features = ["groups", "bits", "alloc"] }
 blst = { version = "0.3", default-features = false }
 blstrs = { version = "0.7", default-features = false }
-bulletproofs-cycle = { path = "crates/bulletproofs-cycle", version = "0.5.0" }
+bulletproofs-cycle = { path = "crates/bulletproofs-cycle", version = "0.5.1" }
 chacha20 = "0.9"
 chacha20poly1305 = { version = "0.10", default-features = false, features = ["alloc"] }
 curve25519-dalek = { version = "5.1.0", default-features = false, features = ["zeroize"] }
 ff = { version = "0.13", default-features = false }
 group = { version = "0.13", default-features = false }
-golden-bls-jubjub = { path = "crates/golden-bls-jubjub", version = "0.5.0" }
-golden-core = { path = "crates/golden-core", version = "0.5.0" }
-golden-evrf = { path = "crates/golden-evrf", version = "0.5.0" }
-golden-halo2curves = { path = "crates/golden-halo2curves", version = "0.5.0" }
-golden-rustcrypto = { path = "crates/golden-rustcrypto", version = "0.5.0" }
-golden-vess = { path = "crates/golden-vess", version = "0.5.0" }
+golden-bls-jubjub = { path = "crates/golden-bls-jubjub", version = "0.5.1" }
+golden-core = { path = "crates/golden-core", version = "0.5.1" }
+golden-evrf = { path = "crates/golden-evrf", version = "0.5.1" }
+golden-halo2curves = { path = "crates/golden-halo2curves", version = "0.5.1" }
+golden-rustcrypto = { path = "crates/golden-rustcrypto", version = "0.5.1" }
+golden-vess = { path = "crates/golden-vess", version = "0.5.1" }
 halo2curves = { version = "0.10", default-features = false }
 hex = "0.4"
 hkdf = "0.13"

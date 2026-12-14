@@ -1,6 +1,6 @@
 [package]
 name = "golden-vess"
-version = "0.5.0"
+version = "0.5.1"
 description = "Simple VESS and committee resharing for Golden"
 edition.workspace = true
 homepage.workspace = true
